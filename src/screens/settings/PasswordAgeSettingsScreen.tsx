@@ -1,4 +1,4 @@
-// Ajustes de troca e validade das senhas
+// Ajustes de troca e validade das senhas (US-2.12 e US-2.14)
 //  • Prazo padrão para sugerir a troca (90 dias), configurável
 //  • Credencial vencida fica inativa automaticamente (fora do preenchimento automático)
 //  • Atalho para a lista de vencidas e senhas para trocar

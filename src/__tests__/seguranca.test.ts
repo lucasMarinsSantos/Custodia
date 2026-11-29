@@ -1,6 +1,6 @@
-// Segurança: serviços com o banco cifrado (simulado em memória)
-//  • vazamentos (HIBP com k-anonimato, cache, verificação manual/automática, offline)
-//  • histórico de tentativas de login, alerta e notificação "Tentativa de acesso falha"
+// Sprint 2, grupo segurança: serviços com o banco cifrado (simulado em memória)
+//  • US-2.08 vazamentos (HIBP com k-anonimato, cache, verificação manual/automática, offline)
+//  • US-2.10 histórico de tentativas de login, alerta e notificação "Tentativa de acesso falha"
 import { Vault } from '../services/VaultService';
 import { Repo, newCredential } from '../services/Repository';
 import { vaultDb } from '../db/Database';
@@ -71,7 +71,7 @@ beforeEach(() => {
   BreachService.clearMemory();
 });
 
-describe(': vazamentos via Have I Been Pwned (k-anonimato)', () => {
+describe('US-2.08: vazamentos via Have I Been Pwned (k-anonimato)', () => {
   it('lê a resposta da API: ignora o preenchimento, linhas malformadas e respostas grandes demais', () => {
     const m = parseRange(rangeBody(leakedHash.slice(0, 5)));
     expect(m.get(leakedHash.slice(5))).toBe(37359195);
@@ -194,7 +194,7 @@ describe(': vazamentos via Have I Been Pwned (k-anonimato)', () => {
   });
 });
 
-describe(': histórico de tentativas de login e alertas', () => {
+describe('US-2.10: histórico de tentativas de login e alertas', () => {
   it('retenção de no mínimo 30 dias', () => {
     expect(ACCESS_LOG_RETENTION_DAYS).toBeGreaterThanOrEqual(30);
     expect(RETENTION_DAYS).toBeGreaterThanOrEqual(MIN_RETENTION_DAYS);

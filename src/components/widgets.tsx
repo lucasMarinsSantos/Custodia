@@ -275,7 +275,10 @@ export function SecureKeyboard({ onKey, onBackspace, onDone, seed }: { onKey: (k
     // Novo embaralhamento a cada abertura
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed]);
-  const rows = mode === 'abc' ? layout.rows : [layout.symbols.slice(0, 10), layout.symbols.slice(10, 20), layout.symbols.slice(20)];
+  const pages: Record<'abc' | 'sym', string[][]> = {
+    abc: layout.rows,
+    sym: [layout.symbols.slice(0, 10), layout.symbols.slice(10, 20), layout.symbols.slice(20)],
+  };
   const typeKey = (k: string) => onKey(shift ? k.toUpperCase() : k);
   return (
     <View style={styles.keyboard}>
@@ -288,21 +291,33 @@ export function SecureKeyboard({ onKey, onBackspace, onDone, seed }: { onKey: (k
           <Key key={d} k={d} onPress={typeKey} />
         ))}
       </View>
-      {rows.map((row, i) => (
-        <View key={i} style={styles.kbRow}>
-          {i === 2 ? (
-            <Key flex={1.4} dark label={shift ? 'Maiúsculas ativadas' : 'Maiúsculas'} selected={shift} onPress={() => setShift(v => !v)}>
-              <Icon name="arrow-up" size={18} color={shift ? Colors.primary : Colors.text} />
-            </Key>
-          ) : null}
-          {row.map(k => (
-            <Key key={k} k={k} shift={shift} onPress={typeKey} />
+      {/* As duas páginas ficam montadas desde a abertura e a inativa só sai da tela. Montar a página de símbolos na
+          troca deixava as teclas em branco no Android 17. Não usar display: 'none' aqui: no Fabric isso fazia o
+          teclado inteiro sumir ("Unable to find viewState ... for addViewAt") */}
+      {(['abc', 'sym'] as const).map(page => (
+        <View
+          key={page}
+          style={page === mode ? undefined : styles.kbHidden}
+          pointerEvents={page === mode ? 'auto' : 'none'}
+          importantForAccessibility={page === mode ? 'auto' : 'no-hide-descendants'}
+        >
+          {pages[page].map((row, i) => (
+            <View key={i} style={styles.kbRow}>
+              {i === 2 ? (
+                <Key flex={1.4} dark label={shift ? 'Maiúsculas ativadas' : 'Maiúsculas'} selected={shift} onPress={() => setShift(v => !v)}>
+                  <Icon name="arrow-up" size={18} color={shift ? Colors.primary : Colors.text} />
+                </Key>
+              ) : null}
+              {row.map(k => (
+                <Key key={k} k={k} shift={page === 'abc' && shift} onPress={typeKey} />
+              ))}
+              {i === 2 ? (
+                <Key flex={1.4} dark label="Apagar" onPress={onBackspace}>
+                  <Icon name="delete" size={18} color={Colors.text} />
+                </Key>
+              ) : null}
+            </View>
           ))}
-          {i === 2 ? (
-            <Key flex={1.4} dark label="Apagar" onPress={onBackspace}>
-              <Icon name="delete" size={18} color={Colors.text} />
-            </Key>
-          ) : null}
         </View>
       ))}
       <View style={styles.kbRow}>
@@ -410,13 +425,14 @@ const styles = StyleSheet.create({
   thumb: { position: 'absolute', width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', borderWidth: 4, borderColor: Colors.primary, top: 10 },
   keyboard: { backgroundColor: '#E2E8F0', paddingHorizontal: 4, paddingTop: 6, paddingBottom: 8, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   kbHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  kbHidden: { position: 'absolute', left: -10000, top: 0, width: '100%', opacity: 0 },
   kbRow: { flexDirection: 'row', justifyContent: 'center', marginVertical: 3 },
   key: { height: 46, marginHorizontal: 2.5, borderRadius: 7, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 1, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   keyText: { fontSize: 18, color: Colors.text, fontWeight: '500' },
   // Fica à esquerda, abaixo da barra de status, sem cobrir os botões de ação do cabeçalho (à direita)
-  clip: { position: 'absolute', left: 12, maxWidth: '64%', flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(15,23,42,0.92)', borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14, elevation: 8 },
+  clip: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(15,23,42,0.92)', borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14, elevation: 8 },
   clipIcon: { marginRight: 8 },
-  clipText: { color: '#fff', fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  clipText: { color: '#fff', fontSize: 13, fontWeight: '600', flex: 1 },
   clipBtn: { color: '#5EEAD4', fontWeight: '800', fontSize: 13, marginLeft: 12 },
   logoBox: { backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.borderLight },
   dot: { width: 9, height: 9, borderRadius: 5 },

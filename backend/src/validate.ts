@@ -1,7 +1,7 @@
 // Validação das entradas da API. Tudo que chega do cliente passa por aqui antes de tocar o banco.
 
 /** Coleções sincronizáveis (as mesmas de USER_COLLECTIONS no app). */
-export const COLLECTIONS = ['credentials', 'folders', 'notes', 'forms'] as const;
+export const COLLECTIONS = ['credentials', 'folders', 'notes', 'forms', 'sshKeys', 'prefs'] as const;
 export type SyncCollection = (typeof COLLECTIONS)[number];
 
 /** Id da conta: 128 bits em hex, derivados da chave de sincronização no aparelho (HKDF). */
@@ -70,3 +70,13 @@ export function parsePush(body: unknown, maxItems: number): PushChange[] | strin
   }
   return out;
 }
+
+/** Chave pública X25519: 32 bytes em base64 (44 caracteres, com um '=' no fim). */
+export const PUBLIC_KEY_RE = /^[A-Za-z0-9+/]{43}=$/;
+export const isPublicKey = (v: unknown): v is string => matches(PUBLIC_KEY_RE, v) && Buffer.from(v as string, 'base64').length === 32;
+
+/** Identificador aleatório de compartilhamento/concessão: 24 caracteres base64url (144 bits). */
+export const SHARE_ID_RE = /^[A-Za-z0-9_-]{24}$/;
+/** Bloco cifrado pequeno (compartilhamento, emergência): até 512 KB em base64. */
+export const MAX_SMALL_CIPHERTEXT = 512 * 1024;
+export const isSmallCiphertext = (v: unknown): v is string => isCiphertext(v) && (v as string).length <= MAX_SMALL_CIPHERTEXT;

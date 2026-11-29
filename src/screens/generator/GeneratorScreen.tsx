@@ -8,6 +8,7 @@ import { Colors, Touch, Type } from '../../theme';
 import { DefaultPasswordOptions, PasswordOptions } from '../../services/PasswordService';
 import { ClipboardService } from '../../services/ClipboardService';
 import { vaultDb } from '../../db/Database';
+import { GeneratorPrefsService } from '../../services/GeneratorPrefsService';
 import { toast } from '../../services/events';
 import { DictionaryService } from '../../services/DictionaryService';
 import { DictionaryWarning } from '../../components/DictionaryWarning';
@@ -33,9 +34,21 @@ export default function GeneratorScreen({ navigation, route }: any) {
   const [opts, setOpts] = useState<PasswordOptions>({ ...DefaultPasswordOptions });
   const [pw, setPw] = useState('');
   const [history, setHistory] = useState<string[]>([]);
+  const [server, setServer] = useState(false);
+
+  /** G-01: senha gerada no servidor (crypto.randomInt do Node.js), opcional. */
+  const fromServer = async () => {
+    try {
+      const p = await GeneratorPrefsService.generateOnServer(opts);
+      setPw(p);
+      setHistory(h => [p, ...h.filter(x => x !== p)].slice(0, 5));
+    } catch (e: any) {
+      toast(e?.message || 'Servidor indisponível. Use o gerador do aparelho.', 'error');
+    }
+  };
 
   const regenerate = useCallback((o: PasswordOptions = opts) => {
-    // a senha gerada é testada contra o dicionário e sorteada de novo se cair nele
+    // US-2.19: a senha gerada é testada contra o dicionário e sorteada de novo se cair nele
     const p = DictionaryService.generate(o);
     setPw(p);
     setHistory(h => [p, ...h.filter(x => x !== p)].slice(0, 5));
@@ -43,13 +56,10 @@ export default function GeneratorScreen({ navigation, route }: any) {
 
   useEffect(() => {
     (async () => {
-      let o = { ...DefaultPasswordOptions };
-      try {
-        const raw = vaultDb.isOpen ? await vaultDb.getKv('generatorPrefs') : null;
-        if (raw) o = { ...o, ...JSON.parse(raw) };
-      } catch {
-        // padrão
-      }
+      // G-01: preferências num documento sincronizado (cifrado como os demais)
+      const prefs = await GeneratorPrefsService.load().catch(() => null);
+      const o: PasswordOptions = prefs ? { length: prefs.length, uppercase: prefs.uppercase, lowercase: prefs.lowercase, numbers: prefs.numbers, symbols: prefs.symbols, avoidAmbiguous: prefs.avoidAmbiguous, pronounceable: prefs.pronounceable } : { ...DefaultPasswordOptions };
+      setServer(!!prefs?.serverGenerator);
       setOpts(o);
       regenerate(o);
     })();
@@ -61,7 +71,7 @@ export default function GeneratorScreen({ navigation, route }: any) {
   const pendingPrefs = useRef<PasswordOptions | null>(null);
   const persist = (o: PasswordOptions) => {
     pendingPrefs.current = null;
-    if (vaultDb.isOpen) vaultDb.setKv('generatorPrefs', JSON.stringify(o)).catch(e => console.warn('[Gerador] falha ao salvar preferências', e));
+    if (vaultDb.isOpen) GeneratorPrefsService.save(o).catch(e => console.warn('[Gerador] falha ao salvar preferências', e));
   };
   // Ao sair da tela antes do debounce, grava imediatamente a última alteração (não descarta).
   useEffect(
@@ -110,6 +120,7 @@ export default function GeneratorScreen({ navigation, route }: any) {
         <View style={styles.actions}>
           <Button small variant="outline" icon="refresh-cw" title="Nova senha" onPress={() => regenerate()} />
           <Button small icon="copy" title="Copiar" onPress={() => ClipboardService.copy(pw, 'Senha')} />
+          {server ? <Button small variant="outline" icon="server" title="Gerar no servidor" onPress={fromServer} /> : null}
         </View>
       </Card>
 
@@ -149,8 +160,20 @@ export default function GeneratorScreen({ navigation, route }: any) {
         <ToggleRow icon="hash" title="Números (0–9)" value={opts.numbers} onChange={v => update({ numbers: v })} />
         <ToggleRow icon="at-sign" title="Símbolos especiais (!@#)" value={opts.symbols} onChange={v => update({ symbols: v })} />
         <ToggleRow icon="eye-off" title="Evitar ambíguos" subtitle="Remove O/0, l/1/I e similares" value={opts.avoidAmbiguous} onChange={v => update({ avoidAmbiguous: v })} />
-        <ToggleRow icon="mic" title="Pronunciável" subtitle="Sílabas fáceis de digitar manualmente" value={opts.pronounceable} onChange={v => update({ pronounceable: v })} last />
+        <ToggleRow icon="mic" title="Pronunciável" subtitle="Sílabas fáceis de digitar manualmente" value={opts.pronounceable} onChange={v => update({ pronounceable: v })} />
+        <ToggleRow
+          icon="server"
+          title="Gerar também no servidor"
+          subtitle="Usa o crypto do Node.js no servidor de sincronização. A senha vem pela rede: deixe desligado se não precisar."
+          value={server}
+          onChange={v => {
+            setServer(v);
+            GeneratorPrefsService.save({ serverGenerator: v }).catch(() => {});
+          }}
+          last
+        />
       </ListCard>
+      <Text style={[Type.caption, styles.syncNote]}>As preferências do gerador são sincronizadas entre seus aparelhos, cifradas.</Text>
 
       {history.length > 1 ? (
         <Section title="Geradas nesta sessão">
@@ -178,6 +201,7 @@ export default function GeneratorScreen({ navigation, route }: any) {
 }
 
 const styles = StyleSheet.create({
+  syncNote: { marginTop: 6, marginHorizontal: 4 },
   pwCard: { alignItems: 'center', paddingVertical: 22, marginBottom: 14 },
   pwBox: { minHeight: 64, justifyContent: 'center' },
   meter: { alignSelf: 'stretch', marginTop: 14 },

@@ -1,4 +1,4 @@
-// Ajustes › Backup
+// Ajustes › Backup (US-2.05)
 //  • Backup cifrado automático a cada N dias (padrão 7), verificado no desbloqueio e ao voltar ao app
 //  • "Criar Backup" (BDD): senha mestra → arquivo .custodia no armazenamento local (pasta privada ou escolhida)
 //  • Cópia pelo seletor do Android (SAF), que também alcança o Google Drive sem configurar OAuth

@@ -41,6 +41,41 @@ const SCHEMA = `
     PRIMARY KEY (account_id, collection, doc_id)
   );
   CREATE INDEX IF NOT EXISTS idx_docs_account_seq ON docs(account_id, seq);
+
+  -- Compartilhamento por link (US-3.01): só o bloco cifrado para o destinatário. Validade e aberturas no servidor.
+  CREATE TABLE IF NOT EXISTS shares (
+    id TEXT PRIMARY KEY,
+    sender_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    recipient_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    ciphertext TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    max_opens INTEGER NOT NULL,
+    opens INTEGER NOT NULL DEFAULT 0,
+    revoked_at INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_shares_sender ON shares(sender_id);
+
+  -- Acesso de emergência (US-3.12): pacote cifrado para o contato, liberado só depois da carência sem negação.
+  CREATE TABLE IF NOT EXISTS emergency_grants (
+    id TEXT PRIMARY KEY,
+    grantor_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    grantee_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    ciphertext TEXT NOT NULL,
+    wait_ms INTEGER NOT NULL,
+    requested_at INTEGER,
+    denied_at INTEGER,
+    updated_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    UNIQUE (grantor_id, grantee_id)
+  );
+
+  -- Diretório de chaves públicas X25519 (F-03). A chave pública não é segredo; o servidor nunca vê a privada.
+  CREATE TABLE IF NOT EXISTS public_keys (
+    account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    public_key TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
 `;
 
 /** Abre (ou cria) o banco e aplica o esquema. Use ':memory:' nos testes. */
@@ -48,6 +83,8 @@ export function openDatabase(file: string): DB {
   const db = new Database(file);
   if (file !== ':memory:') db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  // Pacotes revogados, vencidos ou apagados são sobrescritos no arquivo (não ficam em páginas livres)
+  db.pragma('secure_delete = ON');
   db.exec(SCHEMA);
   migrate(db);
   return db;

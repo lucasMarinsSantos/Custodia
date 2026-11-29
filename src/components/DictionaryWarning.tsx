@@ -1,4 +1,4 @@
-// Aviso do teste de dicionário, usado no gerador e no cadastro de credenciais
+// Aviso do teste de dicionário (US-2.19), usado no gerador e no cadastro de credenciais
 // A verificação é local (DictionaryService): a senha não sai do aparelho.
 import React, { useMemo } from 'react';
 import { DictionaryService } from '../services/DictionaryService';

@@ -1,4 +1,4 @@
-// Regressões de segurança entre os módulos
+// Revisão de integração da Sprint 2: regressões de segurança entre os grupos
 import { Vault } from '../services/VaultService';
 import { Repo, newCredential } from '../services/Repository';
 import { vaultDb } from '../db/Database';

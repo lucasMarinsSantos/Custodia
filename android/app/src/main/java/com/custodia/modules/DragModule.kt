@@ -17,10 +17,10 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.UiThreadUtil
 
 /**
- * Arrastar o usuário ou a senha para outro app em tela dividida, `CustodiaDrag`.
+ * Arrastar o usuário ou a senha para outro app em tela dividida (US-2.20), `CustodiaDrag`.
  * Usa `View.startDragAndDrop` com `DRAG_FLAG_GLOBAL`: o texto vai direto ao campo em que o usuário soltar,
  * sem passar pela área de transferência. A senha vai marcada com `ClipDescription.EXTRA_IS_SENSITIVE` e a
- * sombra do arrastar mostra só o rótulo ("Netflix, senha"), nunca o valor.
+ * sombra do arrastar mostra só o rótulo ("Netflix — senha"), nunca o valor.
  * Chamado durante o toque longo (o dedo ainda está na tela, que é quando o Android aceita iniciar o arrastar).
  */
 class DragModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {

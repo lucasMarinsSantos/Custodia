@@ -1,4 +1,4 @@
-// TOTP (RFC 6238/4226) e o gerador de QR Code em TS puro.
+// US-2.16: TOTP (RFC 6238/4226) e o gerador de QR Code em TS puro.
 // O QR é conferido por um decodificador independente escrito aqui (lê o formato, desfaz a máscara, separa os
 // blocos, confere a síndrome Reed-Solomon de cada bloco e lê o modo byte), além de vetores conhecidos.
 /* eslint-disable no-bitwise */

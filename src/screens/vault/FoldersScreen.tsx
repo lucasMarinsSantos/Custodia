@@ -1,4 +1,5 @@
 // Pastas e subpastas
+import { ColorPicker, IconPicker, safeColor, safeFolderIcon } from '../../components/Appearance';
 import React, { useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Button, Chip, EmptyState, Fab, Icon, Input, ListCard, Screen, Sheet } from '../../components/ui';
@@ -35,7 +36,7 @@ export default function FoldersScreen({ navigation }: any) {
     if (!editing) return;
     try {
       const isNewFolder = !data.folders.find(f => f.id === editing.id);
-      // Tirar uma pasta de dentro de outra com regras de segurança afrouxa as regras: pede a senha
+      // Tirar uma pasta de dentro de outra com regras de segurança (US-2.24) afrouxa as regras: pede a senha
       const before = data.folders.find(f => f.id === editing.id);
       const loosens = !!before && before.parentId !== editing.parentId && !PolicyService.isEmpty(PolicyService.effective(data.folders, before.parentId));
       if (loosens && !(await reauth.ensure())) return;
@@ -94,8 +95,8 @@ export default function FoldersScreen({ navigation }: any) {
               <TouchableOpacity key={f.id} onPress={() => setEditing({ ...f })} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Pasta ${f.name}, ${count(f.id)} credenciais`} accessibilityHint="Editar pasta">
                 <View style={[styles.item, i < tree.length - 1 && styles.itemBorder, { paddingLeft: 16 + depth * 22 }]}>
                   {depth > 0 ? <Icon name="corner-down-right" size={14} color={Colors.textTertiary} style={styles.mr6} /> : null}
-                  <View style={[styles.folderIcon, { backgroundColor: f.color + '22' }]}>
-                    <Icon name="folder" size={17} color={f.color} />
+                  <View style={[styles.folderIcon, { backgroundColor: safeColor(f.color) + '22' }]}>
+                    <Icon name={safeFolderIcon(f.icon)} size={17} color={safeColor(f.color)} />
                   </View>
                   <View style={styles.flex}>
                     <Text style={Type.bodyStrong}>{f.name}</Text>
@@ -118,6 +119,10 @@ export default function FoldersScreen({ navigation }: any) {
         {editing ? (
           <>
             <Input label="Nome" value={editing.name} onChangeText={t => setEditing({ ...editing, name: t })} placeholder="Ex.: Finanças" maxLength={LIMITS.folderName} autoFocus={!!isNew} />
+            <Text style={[Type.label, styles.mb8]}>Cor</Text>
+            <ColorPicker value={safeColor(editing.color)} onChange={c => setEditing({ ...editing, color: c })} />
+            <Text style={[Type.label, styles.mb8]}>Ícone</Text>
+            <IconPicker value={safeFolderIcon(editing.icon)} color={safeColor(editing.color)} onChange={i => setEditing({ ...editing, icon: i })} />
             <Text style={[Type.label, styles.mb8]}>Dentro de</Text>
             <View style={[styles.wrap, styles.mb14]}>
               <Chip label="Raiz" active={!editing.parentId} onPress={() => setEditing({ ...editing, parentId: null })} />

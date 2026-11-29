@@ -103,7 +103,7 @@ export default function SecurityScreen({ navigation }: any) {
 
         </>
       )}
-      {/* central de segurança e estatísticas do cofre */}
+      {/* Sprint 2 (g2): central de segurança e estatísticas do cofre */}
       <SecurityCenter navigation={navigation} />
     </Screen>
   );

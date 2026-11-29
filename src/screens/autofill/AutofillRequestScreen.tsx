@@ -1,4 +1,4 @@
-// Escolha da credencial para preencher em outro app
+// Escolha da credencial para preencher em outro app (US-2.01, US-2.02, US-2.22)
 // Aberta pelo balão do Custódia: o usuário desbloqueia, escolhe a credencial (ou o cartão, endereço, identidade)
 // e o app devolve só aquele par ao serviço de acessibilidade, que preenche ao voltar para o app de destino.
 import React, { useEffect, useMemo, useState } from 'react';
@@ -86,7 +86,7 @@ export default function AutofillRequestScreen({ navigation }: any) {
     done();
   };
 
-  /** Credencial de fora da lista: associa o app/site do pedido a ela e preenche. */
+  /** Credencial de fora da lista: associa o app/site do pedido a ela (US-2.22) e preenche. */
   const associateAndFill = (c: Credential) =>
     Alert.alert('Associar e preencher?', `"${target}" será associado à credencial "${c.title}" e preenchido agora.`, [
       { text: 'Cancelar', style: 'cancel' },

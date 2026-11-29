@@ -1,6 +1,6 @@
 // Ponte para o módulo nativo CustodiaNet (NetModule.kt)
-//  • checkTls: conecta por HTTPS (HttpsURLConnection) e devolve o certificado, o protocolo e o HSTS
-//  • networkInfo: tipo de rede atual (Wi-Fi, dados móveis) para o histórico de acessos, sem GPS
+//  • checkTls: conecta por HTTPS (HttpsURLConnection) e devolve o certificado, o protocolo e o HSTS (US-2.09)
+//  • networkInfo: tipo de rede atual (Wi-Fi, dados móveis) para o histórico de acessos (US-2.10), sem GPS
 // Sem o módulo nativo (Jest, desenvolvimento), usa um substituto que os testes podem trocar.
 
 import { NativeModules } from 'react-native';
@@ -32,6 +32,29 @@ export interface NetworkInfo {
   type: 'wifi' | 'cellular' | 'ethernet' | 'vpn' | 'other' | 'none' | 'unknown';
 }
 
+/** Contexto do aparelho (NetModule.contextInfo): IP local, Wi-Fi e última posição (só com permissão). */
+export interface ContextInfo {
+  locationPermission: boolean;
+  locationEnabled?: boolean;
+  /** Localização precisa (necessária para o nome do Wi-Fi no Android 10+). */
+  locationFine?: boolean;
+  wifiConnected?: boolean;
+  ip?: string;
+  ssid?: string;
+  bssid?: string;
+  lat?: number;
+  lon?: number;
+  accuracy?: number;
+  locationAt?: number;
+}
+
+let contextFallback: ContextInfo = { locationPermission: false };
+
+/** Apenas para testes. */
+export function __setContextMock(c: ContextInfo) {
+  contextFallback = c;
+}
+
 type TlsFallback = (host: string) => Promise<TlsInfo>;
 
 const defaultTls: TlsFallback = async host => ({ reachable: false, valid: false, host, error: 'Verificação de certificado indisponível neste ambiente' });
@@ -53,6 +76,11 @@ export const Net = {
   async checkTls(host: string): Promise<TlsInfo> {
     if (M.CustodiaNet) return M.CustodiaNet.checkTls(host);
     return tlsFallback(host);
+  },
+
+  async contextInfo(): Promise<ContextInfo> {
+    if (M.CustodiaNet?.contextInfo) return M.CustodiaNet.contextInfo();
+    return contextFallback;
   },
 
   async networkInfo(): Promise<NetworkInfo> {

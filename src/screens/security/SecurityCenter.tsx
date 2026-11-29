@@ -1,7 +1,7 @@
-// Central de segurança, exibida na aba Saúde das Senhas:
-//  • atalhos para alertas, vazamentos, duplicatas e risco, verificação de site
-// e histórico de acessos, com as contagens que pedem atenção;
-//  • estatísticas do cofre com gráficos simples feitos só com Views.
+// Central de segurança (Sprint 2), exibida na aba Saúde das Senhas:
+//  • atalhos para alertas (US-2.10), vazamentos (US-2.08), duplicatas e risco (US-2.13), verificação de site
+//    (US-2.09) e histórico de acessos (US-2.10), com as contagens que pedem atenção;
+//  • estatísticas do cofre (US-2.15) com gráficos simples feitos só com Views.
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Card, ListCard, Row, Section } from '../../components/ui';
@@ -74,7 +74,10 @@ export function SecurityCenter({ navigation }: { navigation: any }) {
           <Row icon="copy" {...warn(d.duplicates)} title="Credenciais duplicadas" subtitle={d.duplicates ? plural(d.duplicates, 'grupo de duplicatas', 'grupos de duplicatas') : 'Nenhuma senha ou conta repetida'} onPress={go('Duplicates')} />
           <Row icon="bar-chart-2" {...warn(d.highRisk)} title="Classificação por risco" subtitle={d.highRisk ? plural(d.highRisk, 'conta de risco alto', 'contas de risco alto') : 'Do maior risco para o menor'} onPress={go('Risk')} />
           <Row icon="globe" title="Verificar site" subtitle="HTTPS, certificado SSL e domínios falsos" onPress={go('UrlCheck')} />
-          <Row icon="clock" title="Histórico de acessos" subtitle="Desbloqueios e tentativas que falharam" onPress={go('AccessLog')} last />
+          <Row icon="clock" title="Histórico de acessos" subtitle="Desbloqueios e tentativas que falharam" onPress={go('AccessLog')} />
+          <Row icon="trending-up" title="Relatórios de segurança" subtitle="Semana, evolução mensal e PDF" onPress={go('Reports')} />
+          <Row icon="list" title="Registro de auditoria" subtitle="Leituras e escritas, assinado e imutável" onPress={go('Audit')} />
+          <Row icon="rss" title="Dicas e notícias" subtitle="Avisos de segurança por RSS" onPress={go('News')} last />
         </ListCard>
       </Section>
       {d.stats.totals.credentials ? <VaultStatsPanel stats={d.stats} /> : null}
@@ -91,7 +94,7 @@ function Total({ value, label }: { value: number; label: string }) {
   );
 }
 
-/** Estatísticas do cofre: por categoria, por faixa de idade, por força e mais usadas. */
+/** Estatísticas do cofre (US-2.15): por categoria, por faixa de idade, por força e mais usadas. */
 export function VaultStatsPanel({ stats }: { stats: VaultStats }) {
   const t = stats.totals;
   return (

@@ -1,4 +1,4 @@
-// Preenchimento automático em outros apps e navegadores (, parte de preenchimento)
+// Preenchimento automático em outros apps e navegadores (US-2.01, US-2.02 parte de preenchimento, US-2.22)
 //
 // Desenho de segurança (o serviço de acessibilidade roda mesmo com o cofre fechado):
 //  1. O serviço NUNCA recebe a lista de senhas. Com o cofre aberto ele recebe só um índice de sugestões
@@ -76,7 +76,7 @@ const KINDS: AutofillKind[] = ['login', 'card', 'address', 'identity'];
 
 export const isBrowserPackage = (pkg: string) => BROWSER_PACKAGES.includes(pkg.toLowerCase());
 
-/** Pacote Android válido digitado pelo usuário. Navegadores não podem ser associados a uma credencial. */
+/** Pacote Android válido digitado pelo usuário (US-2.22). Navegadores não podem ser associados a uma credencial. */
 export function normalizeAndroidPackage(entry: string): string {
   const pkg = entry.trim().toLowerCase();
   if (!pkg || pkg.length > 255 || !PACKAGE_RE.test(pkg) || isBrowserPackage(pkg)) return '';
@@ -175,7 +175,7 @@ export async function confirmIdentity(): Promise<void> {
 }
 
 /**
- * Sugestões do índice para a tela em foco, a mesma regra do Kotlin (`AutofillState.matches`), usada só para o
+ * Sugestões do índice para a tela em foco — a mesma regra do Kotlin (`AutofillState.matches`), usada só para o
  * texto do balão. A decisão de preencher é sempre refeita no app, com `AutofillService.check`.
  */
 export function indexMatches(index: AutofillIndexEntry[], req: Pick<AutofillRequest, 'packageName' | 'url'>): AutofillIndexEntry[] {
@@ -279,7 +279,7 @@ export const AutofillService = {
     return { match, warning };
   },
 
-  /** Associa o app/site do pedido à credencial, quando o usuário escolhe uma credencial de fora da lista. */
+  /** Associa o app/site do pedido à credencial (US-2.22), quando o usuário escolhe uma credencial de fora da lista. */
   async associate(req: AutofillRequest, credId: string): Promise<Credential> {
     const cred = await Repo.credential(credId);
     if (!cred) throw new AutofillError(MSG.notFound, 'notfound');
@@ -325,7 +325,7 @@ export const AutofillService = {
     return { match: null, warning };
   },
 
-  /** Itens de formulário do tipo pedido (coleção `forms`, cadastrada). */
+  /** Itens de formulário do tipo pedido (coleção `forms`, cadastrada pelo grupo g1). */
   async formsFor(kind: AutofillKind): Promise<FormItem[]> {
     if (kind === 'login') return [];
     return (await vaultDb.all<FormItem>('forms')).filter(f => f.kind === kind);

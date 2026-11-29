@@ -1,4 +1,4 @@
-// Backup cifrado automático e restauração
+// Backup cifrado automático e restauração (US-2.05)
 //
 // FORMATO DO ARQUIVO `.custodia` (versão 1, texto JSON):
 //   {
@@ -10,7 +10,7 @@
 //   }
 //   <envelope> = { salt, iter, wrapped }: a DEK do cofre cifrada (AES-256-GCM, AAD "custodia-dek") por
 //                PBKDF2-HMAC-SHA256(segredo, salt, iter). É a mesma cópia guardada no Keystore.
-//   Chave do backup  BK = HKDF-SHA256(DEK, salt do kdf, info), uma chave nova por arquivo.
+//   Chave do backup  BK = HKDF-SHA256(DEK, salt do kdf, info) — uma chave nova por arquivo.
 //   AAD do conteúdo     = "custodia-backup|1|<createdAt>|<salt>|<info>" (o cabeçalho não pode ser trocado).
 //   Conteúdo em claro   = { "collections": { credentials, folders, notes, forms } } (USER_COLLECTIONS).
 //
@@ -35,7 +35,9 @@ import { System } from '../native';
 import { Transfer } from '../native/transfer';
 import { Credential, DefaultFolderPolicy, Folder, FormItem, SecureNote } from '../types/models';
 import { AlertService } from './AlertService';
-import { bus, Events } from './events';
+import { audit, bus, Events } from './events';
+import { sanitizeSshKey } from './SshService';
+import type { SshKeyItem } from '../types/models';
 import { LIMITS, Repo } from './Repository';
 import { dekFromRecoveryLink, KeyEnvelope, normalizeRecoveryCode, Vault, WrappedKey } from './VaultService';
 import { sanitizeCredential, sanitizeForm, sanitizeNote } from './transfer/sanitize';
@@ -64,7 +66,7 @@ const MSG_LOCKED = 'Cofre bloqueado';
 const MAX_DOCS = 20000;
 const NAME_RE = /^custodia-backup-[\dT-]+(?:-[a-z0-9]{4}){0,2}\.custodia$/;
 
-/** Marca curta do perfil (não revela o id): cada perfil só lista e apaga os próprios backups. */
+/** Marca curta do perfil (não revela o id): cada perfil só lista e apaga os próprios backups (US-2.25). */
 function profileTag(): string {
   return sha256Hex(`custodia-backup-profile:${vaultDb.profileId ?? ''}`).slice(0, 4);
 }
@@ -94,13 +96,13 @@ export interface BackupFileV1 {
   app: 'Custódia';
   createdAt: string;
   kdf: { name: 'HKDF-SHA256'; salt: string; info: string };
-  /** `recoveryLink`: DEK cifrada pela chave de recuperação, presente quando o código libera uma RK. */
+  /** `recoveryLink`: DEK cifrada pela chave de recuperação (US-2.17), presente quando o código libera uma RK. */
   keys: { master: WrappedKey; recoveryCode: WrappedKey; recoveryLink?: string };
   cipher: 'AES-256-GCM';
   data: string;
 }
 
-type Payload = Record<'credentials' | 'folders' | 'notes' | 'forms', any[]>;
+type Payload = Record<'credentials' | 'folders' | 'notes' | 'forms' | 'sshKeys', any[]>;
 
 export type RestoreMode = 'merge' | 'replace';
 
@@ -173,6 +175,7 @@ function cleanDoc(collection: keyof Payload, d: any): any | null {
     if (collection === 'credentials') return { ...sanitizeCredential(d), ...meta, folderId, passwordChangedAt: isoOr(d.passwordChangedAt, meta.createdAt) };
     if (collection === 'notes') return { ...sanitizeNote(d), ...meta, folderId };
     if (collection === 'forms') return { ...sanitizeForm(d), ...meta };
+    if (collection === 'sshKeys') return { ...sanitizeSshKey(d), ...meta, folderId };
     return cleanFolder(d, meta);
   } catch {
     return null;
@@ -197,6 +200,7 @@ function cleanFolder(d: any, meta: { id: string; createdAt: string; updatedAt: s
           requireReauth: p.requireReauth === true,
           blockAutofill: p.blockAutofill === true,
           blockExport: p.blockExport === true,
+          hideFromSearch: p.hideFromSearch === true,
           minStrength: ['critical', 'weak', 'medium', 'strong', 'very_strong'].includes(p.minStrength) ? p.minStrength : null,
           maxAgeDays: num(p.maxAgeDays),
           clipboardSeconds: num(p.clipboardSeconds),
@@ -297,10 +301,56 @@ async function restoreCollection(c: keyof Payload, docs: any[], mode: RestoreMod
     const prev = current.get(doc.id);
     // Mesclar: o que já está no cofre e é igual ou mais novo fica como está
     if (mode === 'merge' && prev && String(prev.updatedAt || '') >= String(doc.updatedAt || '')) continue;
-    await vaultDb.put(c as Collection, fixRefs(doc, folderIds) as Credential | Folder | SecureNote | FormItem);
+    await vaultDb.put(c as Collection, fixRefs(doc, folderIds) as Credential | Folder | SecureNote | FormItem | SshKeyItem);
     written++;
   }
   return { written, removed };
+}
+
+// ---------------------------------------------------------------------------
+// Abertura do arquivo (senha mestra do backup ou código de recuperação)
+// ---------------------------------------------------------------------------
+async function decryptBackup(file: BackupFileV1, secret: string): Promise<{ collections: Record<string, unknown>; viaPassword: boolean }> {
+  let dek = await KeyEnvelope.unwrap(secret, file.keys.master);
+  const viaPassword = !!dek;
+  const code = normalizeRecoveryCode(secret);
+  if (!dek && code.length === 30) {
+    const rk = await KeyEnvelope.unwrap(code, file.keys.recoveryCode);
+    // Com a ligação (US-2.17) o código libera a RK, e a RK abre a DEK; sem ela (cofres da Sprint 1) RK = DEK
+    if (rk && file.keys.recoveryLink) {
+      dek = dekFromRecoveryLink(rk, file.keys.recoveryLink);
+      wipe(rk);
+    } else {
+      dek = rk;
+    }
+  }
+  if (!dek) throw new Error(BACKUP_DECRYPT_ERROR);
+  const bk = hkdf(sha256, dek, fromB64(file.kdf.salt), utf8(file.kdf.info), 32);
+  wipe(dek);
+  let text: string;
+  try {
+    text = fromUtf8(aesDecrypt(bk, fromB64(file.data), aadOf(file)));
+  } catch {
+    // A chave abriu, então a senha está certa: quem falhou foi a verificação de integridade do conteúdo
+    throw new Error(BACKUP_INTEGRITY_ERROR);
+  } finally {
+    wipe(bk);
+  }
+  try {
+    const parsed = JSON.parse(text)?.collections;
+    return { collections: parsed && typeof parsed === 'object' ? parsed : {}, viaPassword };
+  } catch {
+    throw new Error(BACKUP_INTEGRITY_ERROR);
+  }
+}
+
+/** Tentativas erradas na restauração sem cofre: 5 seguidas travam por 30 s, dobrando a cada nova falha. */
+let newDeviceFailures = 0;
+let newDeviceLockUntil = 0;
+const newDeviceLockedFor = () => Math.max(0, newDeviceLockUntil - Date.now());
+function newDeviceFailure() {
+  newDeviceFailures++;
+  if (newDeviceFailures >= 5) newDeviceLockUntil = Date.now() + 30000 * 2 ** Math.min(6, newDeviceFailures - 5);
 }
 
 // ---------------------------------------------------------------------------
@@ -321,6 +371,7 @@ export const BackupService = {
 
   /** Monta o arquivo cifrado com todas as coleções do usuário. */
   async build(): Promise<{ name: string; json: string; file: BackupFileV1 }> {
+    audit('backup');
     if (!Vault.isUnlocked) throw new Error(MSG_LOCKED);
     const collections: Record<string, any[]> = {};
     for (const c of USER_COLLECTIONS) collections[c] = await vaultDb.all(c);
@@ -509,42 +560,38 @@ export const BackupService = {
    * Senha errada: "Falha na descriptografia. Senha inválida."
    */
   async open(file: BackupFileV1, secret: string): Promise<RestorePreview> {
-    let dek = await KeyEnvelope.unwrap(secret, file.keys.master);
-    const code = normalizeRecoveryCode(secret);
-    if (!dek && code.length === 30) {
-      const rk = await KeyEnvelope.unwrap(code, file.keys.recoveryCode);
-      // Com a ligação o código libera a RK, e a RK abre a DEK; sem ela (cofres da versão 0.1) RK = DEK
-      if (rk && file.keys.recoveryLink) {
-        dek = dekFromRecoveryLink(rk, file.keys.recoveryLink);
-        wipe(rk);
-      } else {
-        dek = rk;
-      }
-    }
-    if (!dek) throw new Error(BACKUP_DECRYPT_ERROR);
-    const bk = hkdf(sha256, dek, fromB64(file.kdf.salt), utf8(file.kdf.info), 32);
-    wipe(dek);
-    let text: string;
-    try {
-      text = fromUtf8(aesDecrypt(bk, fromB64(file.data), aadOf(file)));
-    } catch {
-      // A chave abriu, então a senha está certa: quem falhou foi a verificação de integridade do conteúdo
-      throw new Error(BACKUP_INTEGRITY_ERROR);
-    } finally {
-      wipe(bk);
-    }
-    let collections: Record<string, unknown> = {};
-    try {
-      const parsed = JSON.parse(text)?.collections;
-      if (parsed && typeof parsed === 'object') collections = parsed;
-    } catch {
-      throw new Error(BACKUP_INTEGRITY_ERROR);
-    }
+    const { collections } = await decryptBackup(file, secret);
     return this.previewPayload(file.createdAt, collections);
   },
 
+  /**
+   * Restaurar num aparelho novo, sem cofre (G-06, RF 16 e 44). Abre o backup com a senha mestra dele (o cofre novo
+   * fica com a MESMA senha) ou com o código de recuperação (aí pede uma senha mestra nova). Cria o cofre e aplica o
+   * backup inteiro. O código de recuperação do cofre novo é mostrado em seguida, como na criação.
+   * Limite documentado: a verificação em duas etapas não vai no backup; o app avisa para reativar.
+   */
+  async restoreOnNewDevice(file: BackupFileV1, secret: string, newPassword?: string): Promise<{ written: number; viaPassword: boolean }> {
+    if (await Vault.hasVault()) throw new Error('Já existe um cofre neste aparelho. Use Ajustes → Backup → Restaurar.');
+    const wait = newDeviceLockedFor();
+    if (wait > 0) throw new Error(`Muitas tentativas. Tente de novo em ${Math.ceil(wait / 1000)} s.`);
+    let opened: { collections: Record<string, unknown>; viaPassword: boolean };
+    try {
+      opened = await decryptBackup(file, secret);
+    } catch (e) {
+      if ((e as Error).message === BACKUP_DECRYPT_ERROR) newDeviceFailure();
+      throw e;
+    }
+    newDeviceFailures = 0;
+    const password = opened.viaPassword ? secret : newPassword;
+    if (!password) throw new Error('Você abriu com o código de recuperação: defina uma senha mestra nova.');
+    await Vault.createVault({ masterPassword: password });
+    const preview = await this.previewPayload(file.createdAt, opened.collections);
+    const r = await this.restore(preview, 'replace');
+    return { written: r.written, viaPassword: opened.viaPassword };
+  },
+
   async previewPayload(createdAt: string, raw: Record<string, unknown>): Promise<RestorePreview> {
-    const payload: Payload = { credentials: [], folders: [], notes: [], forms: [] };
+    const payload: Payload = { credentials: [], folders: [], notes: [], forms: [], sshKeys: [] };
     let invalid = 0;
     let conflicts = 0;
     for (const c of Object.keys(payload) as (keyof Payload)[]) {
@@ -560,7 +607,7 @@ export const BackupService = {
         }
       }
     }
-    const counts = { credentials: payload.credentials.length, folders: payload.folders.length, notes: payload.notes.length, forms: payload.forms.length };
+    const counts = { credentials: payload.credentials.length, folders: payload.folders.length, notes: payload.notes.length, forms: payload.forms.length, sshKeys: payload.sshKeys.length };
     return { createdAt, profileId: vaultDb.profileId, counts, conflicts, invalid, payload };
   },
 
@@ -570,6 +617,7 @@ export const BackupService = {
    *  • replace: o cofre fica igual ao backup (o que não está no backup é removido).
    */
   async restore(preview: RestorePreview, mode: RestoreMode): Promise<{ written: number; removed: number }> {
+    audit('restore', mode);
     if (!Vault.isUnlocked) throw new Error(MSG_LOCKED);
     const guard = () => {
       // Bloqueio (ou troca de perfil) no meio da restauração: não grava no cofre de outro perfil
@@ -579,7 +627,7 @@ export const BackupService = {
     const total = { written: 0, removed: 0 };
     const folderIds = new Set(preview.payload.folders.map(f => f.id));
     if (mode === 'merge') for (const f of await Repo.folders()) folderIds.add(f.id);
-    for (const c of ['folders', 'credentials', 'notes', 'forms'] as (keyof Payload)[]) {
+    for (const c of ['folders', 'credentials', 'notes', 'forms', 'sshKeys'] as (keyof Payload)[]) {
       const r = await restoreCollection(c, preview.payload[c], mode, folderIds, guard);
       total.written += r.written;
       total.removed += r.removed;
@@ -591,5 +639,7 @@ export const BackupService = {
   /** Apenas para testes. */
   _reset() {
     running = null;
+    newDeviceFailures = 0;
+    newDeviceLockUntil = 0;
   },
 };

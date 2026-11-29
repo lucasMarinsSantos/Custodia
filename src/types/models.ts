@@ -45,18 +45,18 @@ export interface Credential {
   /** Contador de acessos (cópia da senha ou preenchimento automático), usado na ordenação inteligente. */
   usageCount: number;
   lastUsedAt: string | null;
-  /** Último uso de fato (cópia da senha ou preenchimento), sem contar a simples abertura do detalhe. */
+  /** Último uso de fato (cópia da senha ou preenchimento), sem contar a simples abertura do detalhe (US-2.14). */
   lastUsageAt?: string | null;
   passwordChangedAt: string;
-  /** Data de validade definida pelo usuário. Vencida, a credencial fica inativa. */
+  /** Data de validade definida pelo usuário (US-2.14). Vencida, a credencial fica inativa. */
   expiresAt: string | null;
   /** Marcada como inativa ao vencer (não aparece no preenchimento automático). */
   inactive: boolean;
   /** Prazo próprio para trocar a senha, em dias (sobrepõe o padrão dos ajustes). */
   maxPasswordAgeDays: number | null;
-  /** Últimas senhas usadas neste registro, da mais recente para a mais antiga, no máximo 10. */
+  /** Últimas senhas usadas neste registro (US-2.18), da mais recente para a mais antiga, no máximo 10. */
   passwordHistory: PasswordHistoryEntry[];
-  /** Domínios e subdomínios associados para o preenchimento automático. */
+  /** Domínios e subdomínios associados para o preenchimento automático (US-2.22). */
   associatedDomains: string[];
   /** Pacotes Android associados (preenchimento em apps). */
   androidPackages: string[];
@@ -70,6 +70,23 @@ export interface PasswordHistoryEntry {
   changedAt: string;
 }
 
+/** Par de chaves SSH (US-3.10, RF 29). A chave privada é tratada como senha (oculta, cópia segura). */
+export interface SshKeyItem {
+  id: string;
+  title: string;
+  type: 'ed25519' | 'rsa' | 'ecdsa' | 'other';
+  /** Linha OpenSSH da chave pública ("ssh-ed25519 AAAA... comentário"). */
+  publicKey: string;
+  /** Chave privada em PEM (OpenSSH ou PKCS#8). */
+  privateKey: string;
+  /** Impressão digital SHA-256 no formato do ssh-keygen ("SHA256:..."). */
+  fingerprint: string;
+  comment: string;
+  folderId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Folder {
   id: string;
   name: string;
@@ -77,7 +94,7 @@ export interface Folder {
   color: string;
   icon: string;
   order: number;
-  /** Regras de segurança da pasta; valem também para as subpastas. */
+  /** Regras de segurança da pasta (US-2.24); valem também para as subpastas. */
   policy?: FolderPolicy;
   createdAt: string;
   updatedAt: string;
@@ -94,6 +111,8 @@ export interface FolderPolicy {
   blockAutofill: boolean;
   /** Não exportar o conteúdo da pasta (CSV/JSON/backup legível). */
   blockExport: boolean;
+  /** Ocultar da busca geral: só aparece filtrando pela pasta (M-06). */
+  hideFromSearch?: boolean;
   /** Tempo de limpeza da área de transferência específico (segundos). */
   clipboardSeconds: number | null;
 }
@@ -104,11 +123,12 @@ export const DefaultFolderPolicy: FolderPolicy = {
   maxAgeDays: null,
   blockAutofill: false,
   blockExport: false,
+  hideFromSearch: false,
   clipboardSeconds: null,
 };
 
 // -----------------------------------------------------------------------------
-// Notas seguras
+// Notas seguras (US-2.07)
 // -----------------------------------------------------------------------------
 export type NoteCategory = 'recovery_key' | 'wifi' | 'bank_info' | 'document' | 'personal' | 'other';
 
@@ -143,7 +163,7 @@ export const NoteCategoryLabels: Record<NoteCategory, string> = {
 };
 
 // -----------------------------------------------------------------------------
-// Formulários: cartões, endereços e identidades
+// Formulários: cartões, endereços e identidades (US-2.02)
 // -----------------------------------------------------------------------------
 export type FormKind = 'card' | 'address' | 'identity';
 export type CardBrand = 'visa' | 'mastercard' | 'elo' | 'amex' | 'hipercard' | 'diners' | 'other';
@@ -176,7 +196,7 @@ export interface Address {
   state: string;
   country: string;
   phone: string;
-  /** Ponto de referência. Opcional: registros antigos não têm. */
+  /** Ponto de referência (tela 09 dos wireframes). Opcional: registros antigos não têm. */
   reference?: string;
   isPrimary: boolean;
   createdAt: string;
@@ -201,7 +221,7 @@ export interface Identity {
 export type FormItem = PaymentCard | Address | Identity;
 
 // -----------------------------------------------------------------------------
-// Segurança: alertas e histórico de acessos
+// Segurança: alertas e histórico de acessos (US-2.10)
 // -----------------------------------------------------------------------------
 export type AlertSeverity = 'info' | 'warning' | 'danger';
 
@@ -218,7 +238,9 @@ export type AlertType =
   | 'backup'
   | 'sync'
   | 'policy'
-  | 'new_device';
+  | 'new_device'
+  | 'emergency'
+  | 'password_policy';
 
 export interface SecurityAlert {
   id: string;
@@ -245,7 +267,7 @@ export interface AccessLogEntry {
   device?: string;
 }
 
-/** Tempo mínimo de retenção do histórico de acessos (: 30 dias). */
+/** Tempo mínimo de retenção do histórico de acessos (US-2.10: 30 dias). */
 export const ACCESS_LOG_RETENTION_DAYS = 90;
 
 export type ChangeType = 'create' | 'update' | 'password' | 'restore' | 'move' | 'import' | 'sync';
@@ -278,29 +300,34 @@ export interface AppSettings {
   /** Bloquear imediatamente ao minimizar/desligar a tela. */
   lockOnBackground: boolean;
   sortMode: SortMode;
-  // --- Integração, segurança e conta ---
-  /** Prazo padrão para sugerir a troca de senha. */
+  // --- Sprint 2 ---
+  /** Prazo padrão para sugerir a troca de senha (US-2.12). */
   passwordMaxAgeDays: number;
-  /** Credencial vencida fica inativa automaticamente. */
+  /** Credencial vencida fica inativa automaticamente (US-2.14). */
   autoInactiveOnExpire: boolean;
-  /** Backup cifrado automático. */
+  /** Backup cifrado automático (US-2.05). */
   autoBackup: boolean;
   backupIntervalDays: number;
   /** Envia também ao Google Drive (escopo drive.file) quando a conta estiver conectada. */
   googleDriveBackup: boolean;
-  /** Sincronização com o servidor Node.js. */
+  /** Sincronização com o servidor Node.js (US-2.06). */
   syncEnabled: boolean;
   serverUrl: string;
-  /** Verificação automática de vazamentos (HIBP, k-anonimato). */
+  /** Verificação automática de vazamentos (HIBP, k-anonimato) (US-2.08). */
   breachAutoCheck: boolean;
-  /** Notificações do sistema para alertas de segurança. */
+  /** Notificações do sistema para alertas de segurança (US-2.10). */
   securityNotifications: boolean;
-  /** Preenchimento automático em outros apps. */
+  /** Preenchimento automático em outros apps (US-2.01). */
   autofillEnabled: boolean;
-  /** Verifica a URL/domínio antes de preencher. */
+  /** Verifica a URL/domínio antes de preencher (US-2.09). */
   autofillVerifyUrl: boolean;
-  /** Ponte com a extensão de navegador. */
+  /** Ponte com a extensão de navegador (US-2.23). */
   browserBridge: boolean;
+  // --- Sprint 3 ---
+  /** Desbloqueio facial, Modo B: reabre uma sessão recente com o rosto (US-3.17). Desligado por padrão. */
+  faceSessionEnabled: boolean;
+  /** Bloquear capturas de tela e ocultar o app nos recentes (G-04). Desligado por padrão. */
+  secureScreen: boolean;
 }
 
 export const DefaultSettings: AppSettings = {
@@ -324,11 +351,13 @@ export const DefaultSettings: AppSettings = {
   autofillEnabled: true,
   autofillVerifyUrl: true,
   browserBridge: false,
+  faceSessionEnabled: false,
+  secureScreen: false,
 };
 
 export type ProfileType = 'personal' | 'professional';
 
-/** Perfil: cada perfil tem banco, chaves, biometria e ajustes próprios. */
+/** Perfil (US-2.25): cada perfil tem banco, chaves, biometria e ajustes próprios. */
 export interface Profile {
   id: string;
   name: string;

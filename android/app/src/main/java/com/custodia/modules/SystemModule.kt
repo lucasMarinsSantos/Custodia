@@ -306,4 +306,81 @@ class SystemModule(private val ctx: ReactApplicationContext) : ReactContextBaseJ
     ctx.removeActivityEventListener(this)
     super.invalidate()
   }
+
+  /**
+   * Compartilha texto (US-3.02). Com `packageName` (ex.: Signal), abre direto esse app; se ele não estiver
+   * instalado, rejeita com E_NOT_INSTALLED para o JS oferecer o compartilhamento comum.
+   */
+  @ReactMethod
+  fun shareText(text: String, packageName: String?, title: String, promise: Promise) {
+    val activity = ctx.currentActivity ?: return promise.reject("E_NO_ACTIVITY", "Tela indisponível")
+    if (text.length > 4000) return promise.reject("E_ARGS", "Texto grande demais")
+    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+      type = "text/plain"
+      putExtra(android.content.Intent.EXTRA_TEXT, text)
+    }
+    try {
+      if (!packageName.isNullOrBlank()) {
+        intent.setPackage(packageName)
+        if (intent.resolveActivity(ctx.packageManager) == null) return promise.reject("E_NOT_INSTALLED", "App não instalado")
+        activity.startActivity(intent)
+      } else {
+        activity.startActivity(android.content.Intent.createChooser(intent, title))
+      }
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.reject("E_SHARE", e.message ?: "Não foi possível compartilhar", e)
+    }
+  }
+
+  private val launcherIcons = listOf("Teal", "Night", "Indigo", "Rose")
+
+  private fun aliasName(icon: String) = android.content.ComponentName(ctx.packageName, "com.custodia.Launcher$icon")
+
+  /** Ícone ativo do launcher (US-3.18). */
+  @ReactMethod
+  fun getLauncherIcon(promise: Promise) {
+    val pm = ctx.packageManager
+    val active = launcherIcons.firstOrNull { pm.getComponentEnabledSetting(aliasName(it)) == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED }
+    promise.resolve(active ?: "Teal")
+  }
+
+  /**
+   * Troca o ícone do launcher: liga o alias escolhido antes de desligar os outros (nunca fica sem ícone).
+   * DONT_KILL_APP evita fechar o app; alguns launchers levam alguns segundos para atualizar.
+   */
+  @ReactMethod
+  fun setLauncherIcon(icon: String, promise: Promise) {
+    if (icon !in launcherIcons) return promise.reject("E_ARGS", "Ícone desconhecido")
+    try {
+      val pm = ctx.packageManager
+      pm.setComponentEnabledSetting(aliasName(icon), android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+      for (other in launcherIcons.filter { it != icon }) {
+        val state = if (other == "Teal") android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        pm.setComponentEnabledSetting(aliasName(other), state, android.content.pm.PackageManager.DONT_KILL_APP)
+      }
+      promise.resolve(icon)
+    } catch (e: Exception) {
+      promise.reject("E_ICON", e.message ?: "Não foi possível trocar o ícone", e)
+    }
+  }
+
+  /**
+   * Proteção de tela (G-04, RF 23): com `enabled`, bloqueia capturas e gravações (FLAG_SECURE) e, no Android 13+,
+   * esconde a miniatura nos recentes. Desligado por padrão (decisão do usuário: atrapalha gravar e espelhar a tela).
+   */
+  @ReactMethod
+  fun setSecureScreen(enabled: Boolean, promise: Promise) {
+    val activity = ctx.currentActivity ?: return promise.resolve(false)
+    UiThreadUtil.runOnUiThread {
+      try {
+        if (enabled) activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) activity.setRecentsScreenshotEnabled(!enabled)
+        promise.resolve(true)
+      } catch (e: Exception) {
+        promise.reject("E_SECURE", e.message, e)
+      }
+    }
+  }
 }

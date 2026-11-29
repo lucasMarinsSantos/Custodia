@@ -1,4 +1,4 @@
-// Custódia Connect: service worker: fala com o app (o popup pode fechar enquanto o celular espera a confirmação),
+// Custódia Connect — service worker: fala com o app (o popup pode fechar enquanto o celular espera a confirmação),
 // preenche a aba e limpa a área de transferência depois de copiar.
 if (typeof importScripts === 'function') importScripts('protocol.js', 'bridge.js');
 

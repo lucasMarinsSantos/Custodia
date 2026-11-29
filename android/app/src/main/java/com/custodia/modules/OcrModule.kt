@@ -24,7 +24,7 @@ import java.util.UUID
 import kotlin.math.max
 
 /**
- * Importação por foto e por captura de tela: câmera do sistema ou galeria + Tesseract local
+ * Importação por foto e por captura de tela (US-2.04): câmera do sistema ou galeria + Tesseract local
  * (tesseract4android, idiomas por+eng, modelos em assets/tessdata). Tudo acontece no aparelho.
  * A imagem não vai para o JS: devolvemos só o texto, a confiança média e a luminância média (aviso de foto
  * escura). A foto da câmera fica num arquivo temporário do cache, apagado assim que o reconhecimento termina.

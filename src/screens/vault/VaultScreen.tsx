@@ -209,7 +209,7 @@ export default function VaultScreen({ navigation }: any) {
     return r;
   };
 
-  // ---: vencidas e senhas para trocar (destaque e filtro) -----
+  // --- US-2.12/US-2.14: vencidas e senhas para trocar (destaque e filtro) -----
   const attention = useMemo(() => ExpiryService.statusMap(data.creds, data.folders), [data.creds, data.folders]);
   const attentionCount = useMemo(() => {
     let expired = 0;
@@ -269,7 +269,7 @@ export default function VaultScreen({ navigation }: any) {
 
   const copyPassword = async (c: Credential) => {
     try {
-      // Regras da pasta: com reautenticação exigida, a cópia rápida da lista não vale (vai para o detalhe)
+      // Regras da pasta (US-2.24): com reautenticação exigida, a cópia rápida da lista não vale (vai para o detalhe)
       const policy = PolicyService.forCredential(data.folders, c);
       if (policy.requireReauth) {
         toast('Esta pasta exige confirmar sua identidade para copiar a senha.', 'info');
@@ -346,8 +346,16 @@ export default function VaultScreen({ navigation }: any) {
           <Banner
             tone="danger"
             title="Falha na verificação de integridade"
-            text={`${data.integrity.message} Toque para ver os detalhes.`}
-            onPress={() => navigation.navigate('About')}
+            text={data.integrity.message}
+            onPress={async () => {
+              // Corrige com um toque; se não der (corrupção), leva direto à restauração de backup
+              const r = await IntegrityService.reconcile().catch(() => ({ ok: false, message: 'Não foi possível verificar agora.' }));
+              if (r.ok) toast('Verificação de integridade corrigida.', 'success');
+              else {
+                toast(r.message, 'error');
+                navigation.navigate('Backup');
+              }
+            }}
           />
         </View>
       ) : null}
@@ -838,7 +846,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   listContent: { paddingBottom: 110 },
   dragging: { opacity: 0.35 },
-  // "a credencial é marcada em vermelho na lista"
+  // US-2.14: "a credencial é marcada em vermelho na lista"
   itemExpired: { borderLeftWidth: 4, borderLeftColor: Colors.danger },
   itemBody: { flex: 1, marginLeft: 12 },
   itemTitleRow: { flexDirection: 'row', alignItems: 'center' },

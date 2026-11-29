@@ -1,4 +1,4 @@
-// Perfis: pessoal e profissional, cada um com banco, chaves, biometria e ajustes próprios
+// Perfis (US-2.25): pessoal e profissional, cada um com banco, chaves, biometria e ajustes próprios
 // Trocar bloqueia o perfil atual (a chave dele sai da memória) e abre a tela de login do outro.
 // Excluir exige a senha mestra do perfil (e o código 2FA, se ativo) e apaga o banco com secure_delete.
 import React, { useCallback, useEffect, useState } from 'react';
@@ -7,7 +7,7 @@ import { Badge, Banner, Button, Chip, Input, ListCard, Row, Screen, Section, She
 import { MasterPasswordInput } from '../../components/MasterPasswordInput';
 import { StrengthMeter } from '../../components/widgets';
 import { Colors, Type } from '../../theme';
-import { MAX_PROFILES, MasterPasswordPolicy, PROFILE_NAME_MAX, Vault } from '../../services/VaultService';
+import { MAX_PROFILES, MasterPasswordPolicy, MSG_SERVER_CLEANUP, PROFILE_NAME_MAX, Vault } from '../../services/VaultService';
 import { bus, Events, toast } from '../../services/events';
 import { Profile, ProfileType } from '../../types/models';
 
@@ -96,14 +96,20 @@ function ManageSheet({ profile, current, onClose }: { profile: Profile; current:
     }
   };
 
-  const doDelete = async () => {
+  const doDelete = async (keepServerData = false) => {
     setBusy(true);
     try {
-      await Vault.deleteProfile(profile.id, pw, twoFactor ? code : undefined);
+      await Vault.deleteProfile(profile.id, pw, twoFactor ? code : undefined, { keepServerData });
       toast(`Perfil "${profile.name}" excluído`, 'success');
       onClose();
     } catch (e: any) {
-      toast(e?.message || 'Não foi possível excluir o perfil.', 'error');
+      const msg = e?.message || 'Não foi possível excluir o perfil.';
+      if (!keepServerData && msg.startsWith(MSG_SERVER_CLEANUP)) {
+        Alert.alert('Servidor sem resposta', `${msg}.\n\nSe excluir mesmo assim, o que este perfil publicou no servidor (inclusive pacotes de emergência) continua lá.`, [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Excluir mesmo assim', style: 'destructive', onPress: () => doDelete(true) },
+        ]);
+      } else toast(msg, 'error');
     } finally {
       setBusy(false);
     }
@@ -112,7 +118,7 @@ function ManageSheet({ profile, current, onClose }: { profile: Profile; current:
   const askDelete = () =>
     Alert.alert('Excluir perfil', `"${profile.name}" e todas as credenciais dele serão apagados deste aparelho. Isso não pode ser desfeito.`, [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Excluir', style: 'destructive', onPress: doDelete },
+      { text: 'Excluir', style: 'destructive', onPress: () => doDelete() },
     ]);
 
   return (

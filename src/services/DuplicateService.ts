@@ -1,4 +1,4 @@
-// Credenciais duplicadas
+// Credenciais duplicadas (US-2.13)
 //  • Mesma conta: mesmo site (domínio registrável) e usuário, ou mesmo título e usuário: provável cadastro repetido.
 //  • Mesma senha: a mesma senha salva em mais de um registro (reutilização).
 //  • Senhas parecidas: mesma "base" com números/símbolos trocados (Flamengo2023! e Flamengo2024!), que um
@@ -26,7 +26,7 @@ export const DuplicateKindLabels: Record<DuplicateKind, string> = {
   similar_password: 'Senhas parecidas',
 };
 
-/** Máximo de senhas antigas guardadas por registro. */
+/** Máximo de senhas antigas guardadas por registro (US-2.18). */
 const MAX_HISTORY = 10;
 const MIN_SIMILAR_BASE = 5;
 

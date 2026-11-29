@@ -1,5 +1,9 @@
 // Nova/editar credencial: campos completos, categorização inteligente,
 // pasta, gerador integrado, força em tempo real e ícone personalizado
+import { TotpEditor } from '../../components/TotpWidgets';
+import { UsernameAliasButtons } from '../../components/AliasButtons';
+import { generateFor, PasswordRulesService, violations } from '../../services/PasswordRulesService';
+
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Badge, Button, Card, Chip, Icon, Input, ListCard, Screen, Section, Sheet, ToggleRow } from '../../components/ui';
@@ -20,6 +24,30 @@ import { mergePrefill, OcrScan } from '../../components/OcrScan';
 import { AssociatedSitesEditor } from '../../components/AssociatedSites';
 import { prefillFromAutofill } from '../../services/AssociationService';
 
+/** Gerador rápido: segue a regra de senha do site (G-07) quando ela existe. */
+function generateForSite(url: string): string {
+  const rule = url ? PasswordRulesService.ruleFor(url) : null;
+  if (rule) {
+    try {
+      return generateFor(rule);
+    } catch {
+      // regra impossível: cai no gerador padrão
+    }
+  }
+  return DictionaryService.generate();
+}
+
+/** Aviso quando a senha não atende a política do site (G-07). */
+function SiteRuleHint({ url, password }: { url: string; password: string }) {
+  const rule = url ? PasswordRulesService.ruleFor(url) : null;
+  if (!rule || !password) return null;
+  const broken = violations(password, rule);
+  if (!broken.length) return null;
+  return <Text style={[Type.caption, hintStyles.rule]}>A política deste site pede: {broken.join(', ')}.</Text>;
+}
+
+const hintStyles = StyleSheet.create({ rule: { color: Colors.warning, marginBottom: 8 } });
+
 export default function CredentialEditScreen({ navigation, route }: any) {
   const editingId: string | undefined = route.params?.id;
   const [c, setC] = useState<Credential>(() => newCredential({ folderId: route.params?.folderId || null, ...prefillFromAutofill(route.params) }));
@@ -29,7 +57,7 @@ export default function CredentialEditScreen({ navigation, route }: any) {
   const [loaded, setLoaded] = useState(!editingId);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  // data de validade digitada e ainda inválida bloqueia o salvamento
+  // US-2.14: data de validade digitada e ainda inválida bloqueia o salvamento
   const expiryInvalid = useRef(false);
   const categoryTouched = useRef(!!editingId);
   // Snapshot para detectar alterações não salvas ao sair da tela
@@ -104,7 +132,7 @@ export default function CredentialEditScreen({ navigation, route }: any) {
       return toast('O título é obrigatório', 'error');
     }
     if (expiryInvalid.current) return toast('Data de validade inválida (use DD/MM/AAAA)', 'error');
-    // Força mínima exigida pela pasta
+    // Força mínima exigida pela pasta (US-2.24)
     const policyError = FolderRulesService.passwordError(folders, c.folderId, c.password);
     if (policyError) return toast(policyError, 'error');
     setSaving(true);
@@ -145,7 +173,7 @@ export default function CredentialEditScreen({ navigation, route }: any) {
         </View>
       </View>
 
-      {/* importar por foto/captura de tela (só no cadastro novo; o usuário revisa antes de salvar) */}
+      {/* US-2.04: importar por foto/captura de tela (só no cadastro novo; o usuário revisa antes de salvar) */}
       {!editingId ? <OcrScan autoStart={route.params?.scan} onApply={p => setC(prev => mergePrefill(prev, p))} /> : null}
 
       <Input
@@ -165,6 +193,7 @@ export default function CredentialEditScreen({ navigation, route }: any) {
       />
       <Input label="Site ou app" icon="globe" value={c.url} onChangeText={t => set('url', t)} onBlur={suggest} placeholder="https://exemplo.com" autoCapitalize="none" keyboardType="url" maxLength={LIMITS.url} />
       <Input label="Usuário / e-mail" icon="user" value={c.username} onChangeText={t => set('username', t)} autoCapitalize="none" keyboardType="email-address" maxLength={LIMITS.username} />
+      <UsernameAliasButtons url={c.url} onPick={v => set('username', v)} />
       <Input
         label="Senha"
         icon="key"
@@ -175,7 +204,7 @@ export default function CredentialEditScreen({ navigation, route }: any) {
         mono
         right={
           <View style={styles.rowOnly}>
-            <TouchableOpacity onPress={() => set('password', DictionaryService.generate())} hitSlop={Touch.hitSlop} style={styles.inlineBtn} accessibilityRole="button" accessibilityLabel="Gerar senha aleatória">
+            <TouchableOpacity onPress={() => set('password', generateForSite(c.url))} hitSlop={Touch.hitSlop} style={styles.inlineBtn} accessibilityRole="button" accessibilityLabel="Gerar senha aleatória">
               <Icon name="shuffle" size={18} color={Colors.primary} />
             </TouchableOpacity>
             <TouchableOpacity onPress={() => navigation.navigate('GeneratorModal', { returnTo: 'CredentialEdit' })} hitSlop={Touch.hitSlop} style={styles.inlineBtn} accessibilityRole="button" accessibilityLabel="Abrir gerador de senhas">
@@ -186,6 +215,7 @@ export default function CredentialEditScreen({ navigation, route }: any) {
         containerStyle={styles.mb8}
         error={FolderRulesService.passwordError(folders, c.folderId, c.password) ?? undefined}
       />
+      <SiteRuleHint url={c.url} password={c.password} />
       <StrengthMeter password={c.password} />
       <DictionaryWarning password={c.password} />
       <View style={styles.gap} />
@@ -216,6 +246,10 @@ export default function CredentialEditScreen({ navigation, route }: any) {
         </View>
       </Section>
 
+      <Section title="Verificação em duas etapas (TOTP)">
+        <TotpEditor fields={c.customFields} onChange={next => set('customFields', next)} />
+      </Section>
+
       <Section
         title="Campos personalizados"
         right={
@@ -234,7 +268,7 @@ export default function CredentialEditScreen({ navigation, route }: any) {
         }
       >
         {c.customFields.length === 0 ? <Text style={Type.small}>Ex.: PIN, pergunta de segurança, número da conta.</Text> : null}
-        {c.customFields.map(f => (
+        {c.customFields.filter(f => f.label.trim().toUpperCase() !== 'TOTP').map(f => (
           <Card key={f.id} style={styles.fieldCard}>
             <Input label="Nome do campo" value={f.label} onChangeText={t => updateField(f.id, { label: t })} maxLength={LIMITS.fieldLabel} containerStyle={styles.mb8} />
             <Input label="Valor" value={f.value} onChangeText={t => updateField(f.id, { value: t })} maxLength={LIMITS.fieldValue} secure={f.type === 'hidden'} containerStyle={styles.mb8} />
@@ -261,7 +295,7 @@ export default function CredentialEditScreen({ navigation, route }: any) {
 
       <Input label="Notas" icon="file-text" value={c.notes} onChangeText={t => set('notes', t)} maxLength={LIMITS.notes} multiline placeholder="Informações adicionais (cifradas)" />
 
-      {/* validade e prazo de troca */}
+      {/* US-2.12/US-2.14: validade e prazo de troca */}
       <ExpiryEditor credential={c} onChange={patch => setC(prev => ({ ...prev, ...patch }))} onInvalid={v => (expiryInvalid.current = v)} />
 
       <ListCard style={styles.mb16}>

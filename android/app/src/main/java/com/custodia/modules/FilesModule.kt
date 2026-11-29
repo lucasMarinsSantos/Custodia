@@ -16,7 +16,7 @@ import java.io.FileOutputStream
 import java.security.SecureRandom
 
 /**
- * Seletor de arquivos de qualquer tipo para os anexos das notas seguras.
+ * Seletor de arquivos de qualquer tipo para os anexos das notas seguras (US-2.07).
  *
  * Segurança:
  *  - só aceita URIs content:// (um app malicioso poderia devolver file:///data/data/... e fazer o Custódia ler
@@ -25,7 +25,7 @@ import java.security.SecureRandom
  *    inteiro na memória;
  *  - não pede permissão de armazenamento: o Storage Access Framework concede acesso só ao arquivo escolhido.
  *
- * Exclusão segura de arquivos temporários: `secureDelete` e `wipeTemp` sobrescrevem o conteúdo com
+ * Exclusão segura de arquivos temporários (US-2.11): `secureDelete` e `wipeTemp` sobrescrevem o conteúdo com
  * bytes aleatórios do mesmo tamanho (gravados no disco com fsync) antes de apagar. Só atuam dentro das pastas
  * privadas do app (cache e files), nunca em um caminho arbitrário vindo do JS.
  */
@@ -124,7 +124,7 @@ class FilesModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
   }
 
   // ---------------------------------------------------------------------------
-  // Exclusão segura de arquivos
+  // Exclusão segura de arquivos (US-2.11)
   // ---------------------------------------------------------------------------
 
   /** Pasta temporária privada; criada sob demanda. O JS recebe o caminho para gravar os temporários nela. */

@@ -1,4 +1,4 @@
-// Novo/editar cartão, endereço ou identidade (Cadastro de Endereço).
+// Novo/editar cartão, endereço ou identidade (US-2.02, tela 3.9 "Cadastro de Endereço" dos wireframes).
 //  • Cartão: Luhn e bandeira detectada enquanto digita, validade MM/AA, CVV oculto.
 //  • Endereço: "Buscar CEP" consulta o ViaCEP (HTTPS, com timeout); sem internet, o cadastro segue manual.
 //  • Identidade: CPF com dígito verificador.

@@ -48,7 +48,7 @@ export default function RecoveryScreen({ navigation, route }: any) {
       const secret = method === 'code' ? code : method === 'phrase' ? phrase : answers;
       const { newRecoveryCode, dropped } = await Vault.recover(profileId, method, secret as any, pw, twoFactor ? totp : undefined);
       toast(newRecoveryCode ? 'Acesso restaurado. Guarde o NOVO código de recuperação.' : 'Senha mestra redefinida. Reative a biometria em Ajustes.', 'success');
-      // Cofre da versão 0.1: frase/perguntas antigas ficaram presas à chave trocada e precisam ser refeitas
+      // Cofre da Sprint 1: frase/perguntas antigas ficaram presas à chave trocada e precisam ser refeitas
       if (dropped.length) toast('A chave do cofre foi trocada. Configure de novo a frase e as perguntas em Ajustes › Opções de recuperação.', 'info');
     } catch (e: any) {
       setError(e.message);

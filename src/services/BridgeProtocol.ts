@@ -1,4 +1,4 @@
-// Protocolo do canal entre o app e a extensão "Custódia Connect"
+// Protocolo do canal entre o app e a extensão "Custódia Connect" (US-2.23)
 //
 // Esta é a versão do app (TypeScript, @noble). A extensão tem a versão gêmea em `browser-extension/protocol.js`
 // (Web Crypto). As duas são testadas uma contra a outra no Jest (`integracao-extensao.test.ts`): qualquer mudança
@@ -13,7 +13,7 @@
 //  4. os dois calculam código = SHA-256(rótulo ‖ pkE ‖ pkP ‖ nE ‖ nP) mod 10⁶ e o celular pergunta
 //     "O código na extensão é 123 456?". Um intermediário precisa fixar a chave dele antes de ver nP (compromisso),
 //     então acerta o código com chance de 1 em 1 milhão por tentativa, e cada tentativa exige um toque no celular.
-//  5. chave da sessão = HKDF-SHA256(ECDH P-256(pkE, pkP), sal = nE ‖ nP, info = rótulo), 32 bytes, AES-256-GCM.
+//  5. chave da sessão = HKDF-SHA256(ECDH P-256(pkE, pkP), sal = nE ‖ nP, info = rótulo) — 32 bytes, AES-256-GCM.
 //     O app responde { sid, expiresAt, proof = HMAC(chave, "paired|sid|expiresAt") }: a extensão confere a prova.
 // Pedidos: POST /v1/rpc { sid, iv, ct }, com ct = AES-256-GCM(chave, iv, JSON {op, url, ts, nonce, …},
 // dado associado = "rótulo|req|sid"). O app recusa horário fora de ±60 s e nonce repetido. A resposta vem cifrada

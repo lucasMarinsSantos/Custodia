@@ -1,4 +1,4 @@
-//, (preencher), (antes de preencher),: preenchimento automático,
+// US-2.01, US-2.02 (preencher), US-2.09 (antes de preencher), US-2.20 e US-2.22: preenchimento automático,
 // formulários, arrastar e sites associados. O serviço de acessibilidade (Kotlin) é simulado pelo fallback em
 // memória de `src/native/integration.ts`; a árvore de nós da tela é simulada com objetos `ScreenNode`.
 import { Vault } from '../services/VaultService';
@@ -190,14 +190,14 @@ describe('Cenário: Nenhuma credencial encontrada para o aplicativo', () => {
     const req = request({ packageName: 'com.app.desconhecido' });
     expect((await AutofillService.preview(req)).candidates).toEqual([]);
     expect(bubbleLabel(true, indexMatches(mem.index, req).length, 0)).toBe(BUBBLE.search);
-    // Escolher uma credencial pela busca associa o app a ela e então preenche
+    // Escolher uma credencial pela busca associa o app a ela (US-2.22) e então preenche
     await AutofillService.associate(req, paypalId);
     expect((await Repo.credential(paypalId))!.androidPackages).toContain('com.app.desconhecido');
     expect((await AutofillService.preview(req)).candidates.map(c => c.cred.id)).toEqual([paypalId]);
   });
 });
 
-describe('Verificações antes de preencher', () => {
+describe('Verificações antes de preencher (US-2.09, US-2.24, US-2.14)', () => {
   it('bloqueia site parecido com um salvo (phishing) no navegador', async () => {
     const req = request({ packageName: 'com.android.chrome', url: 'https://www.paypa1.com/signin' });
     expect((await AutofillService.preview(req)).blocked).toMatch(/parece falso/);
@@ -269,7 +269,7 @@ describe('Verificações antes de preencher', () => {
   });
 });
 
-describe('Formulários em outros apps', () => {
+describe('Formulários em outros apps (US-2.02)', () => {
   it('lê cartões da coleção "forms" e entrega só os campos do item escolhido', async () => {
     const card: PaymentCard = { id: 'card-1', kind: 'card', label: 'Visa', holder: 'LUCAS', number: '4111 1111 1111 1111', expMonth: '12', expYear: '2030', cvv: '999', brand: 'visa', createdAt: '', updatedAt: '' };
     await vaultDb.put('forms', card);
@@ -312,7 +312,7 @@ describe('Cenário: Salvamento automático após novo login (e troca de senha)',
   });
 });
 
-describe('Sites e apps associados', () => {
+describe('Sites e apps associados (US-2.22)', () => {
   const empty = { associatedDomains: [] as string[], androidPackages: [] as string[] };
 
   it('valida e normaliza domínios e pacotes', () => {
@@ -342,7 +342,7 @@ describe('Sites e apps associados', () => {
   });
 });
 
-describe('Arrastar para outro app em tela dividida', () => {
+describe('Arrastar para outro app em tela dividida (US-2.20)', () => {
   it('fora da tela dividida, explica como usar', async () => {
     const cred = (await Repo.credential(twitterId))!;
     __integrationMocks.drag.multiWindow = false;

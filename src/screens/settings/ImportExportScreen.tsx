@@ -1,4 +1,4 @@
-// Ajustes › Importar e exportar
+// Ajustes › Importar e exportar (US-2.03, US-2.04 e US-2.21)
 //  • Importar: arquivo CSV/JSON (Custódia, Bitwarden, Chrome/Edge, LastPass, 1Password, Firefox, KeePass) com
 //    prévia, duplicadas (ignorar / substituir / manter as duas) e nada gravado antes da confirmação
 //  • Importar por foto ou captura de tela (abre o cadastro com o OCR)

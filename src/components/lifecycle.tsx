@@ -1,7 +1,7 @@
 // Componentes do ciclo de vida da credencial, usados no cofre, no detalhe e na edição:
-//  •: validade (vencida → inativa, fora do preenchimento automático) e contador de uso visível
-//  •: idade da senha e sugestão de troca pelo prazo (padrão de 90 dias, da credencial ou da pasta)
-//  •: últimas 10 senhas, ocultas por padrão e copiáveis
+//  • US-2.14: validade (vencida → inativa, fora do preenchimento automático) e contador de uso visível
+//  • US-2.12: idade da senha e sugestão de troca pelo prazo (padrão de 90 dias, da credencial ou da pasta)
+//  • US-2.18: últimas 10 senhas, ocultas por padrão e copiáveis
 // Ficam num arquivo próprio para que as telas compartilhadas recebam só uma linha de cada bloco.
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -98,8 +98,8 @@ export function UsageInfo({ credential: c, folders }: { credential: Credential; 
   );
 }
 
-/** Últimas 10 senhas: ocultas por padrão, cada uma pode ser mostrada e copiada. */
-/** Regra da pasta: reautenticação antes de mostrar/copiar e tempo de limpeza da área de transferência. */
+/** Últimas 10 senhas (US-2.18): ocultas por padrão, cada uma pode ser mostrada e copiada. */
+/** Regra da pasta (US-2.24): reautenticação antes de mostrar/copiar e tempo de limpeza da área de transferência. */
 export interface HistoryGuard {
   allow: () => Promise<boolean>;
   clipboardSeconds: () => number | undefined;

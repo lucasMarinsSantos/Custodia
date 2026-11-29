@@ -1,4 +1,4 @@
-// Sites e apps associados a uma credencial: validação do que o usuário digita na edição e do que chega
+// Sites e apps associados a uma credencial (US-2.22): validação do que o usuário digita na edição e do que chega
 // por parâmetro de navegação (cadastro aberto pela sugestão "Deseja salvar esta senha no cofre?").
 import { normalizeAssociated } from './DomainService';
 import { normalizeAndroidPackage } from './AutofillService';

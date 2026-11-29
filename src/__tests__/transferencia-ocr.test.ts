@@ -1,4 +1,4 @@
-// Importação por foto/OCR: o parser do texto reconhecido roda em JS e é testado aqui
+// US-2.04 Importação por foto/OCR: o parser do texto reconhecido roda em JS e é testado aqui
 import { interpret, labeledPairs, MAX_OCR_TEXT, OCR_DARK_MESSAGE, OCR_NOTHING_FOUND, OcrService, parseOcrText, toPrefill } from '../services/OcrService';
 import { __queueOcrResult } from '../native/ocr';
 import { LIMITS } from '../services/Repository';
@@ -6,7 +6,7 @@ import { LIMITS } from '../services/Repository';
 const ok = (text: string) => ({ text, confidence: 85, brightness: 140 });
 
 describe('BDD: Importação por OCR', () => {
-  it('Cenário: Captura bem-sucedida de texto impresso, "Usuário: admin / Senha: 123" preenche os campos respectivos', async () => {
+  it('Cenário: Captura bem-sucedida de texto impresso — "Usuário: admin / Senha: 123" preenche os campos respectivos', async () => {
     __queueOcrResult(ok('Usuário: admin / Senha: 123'));
     const out = await OcrService.fromCamera();
     expect(out!.problem).toBeNull();
@@ -16,7 +16,7 @@ describe('BDD: Importação por OCR', () => {
     expect(prefill.title).toBeTruthy();
   });
 
-  it('Cenário: Foto em ambiente sem luz, sugere "Ative o flash ou melhore a iluminação para reconhecer os caracteres"', async () => {
+  it('Cenário: Foto em ambiente sem luz — sugere "Ative o flash ou melhore a iluminação para reconhecer os caracteres"', async () => {
     __queueOcrResult({ text: '~ ,. ', confidence: 12, brightness: 18 });
     const out = await OcrService.fromCamera();
     expect(out!.problem).toBe(OCR_DARK_MESSAGE);

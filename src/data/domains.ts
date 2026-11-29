@@ -1,5 +1,5 @@
-// Custódia: Base local de domínios conhecidos
-// Base embarcada no app.
+// Custódia — Base local de domínios conhecidos (categorização inteligente — US-1.13)
+// Sprint 1: base embarcada no app. A atualização automática por API fica para uma sprint futura.
 
 import { CredentialCategory } from '../types/models';
 
@@ -139,6 +139,12 @@ export const KNOWN_DOMAINS: Record<string, KnownDomain> = {
 };
 
 /** Palavras-chave por categoria (quando o domínio não está na base). */
+/**
+ * Domínios embutidos no app, congelados na carga. A defesa anti-phishing compara só com esta lista (e com os
+ * domínios do cofre): a lista baixada do servidor ajuda a categorizar, mas não pode dizer o que é "conhecido".
+ */
+export const BUILTIN_DOMAINS: ReadonlySet<string> = new Set(Object.keys(KNOWN_DOMAINS));
+
 export const CATEGORY_KEYWORDS: Record<CredentialCategory, string[]> = {
   finance: ['bank', 'banco', 'pay', 'pag', 'card', 'cartao', 'invest', 'cred', 'finan', 'bolsa', 'crypto', 'wallet', 'conta', 'pix', 'nubank', 'itau'],
   email: ['mail', 'email', 'inbox', 'correio'],

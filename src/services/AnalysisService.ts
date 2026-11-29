@@ -6,7 +6,7 @@ import { PasswordService, StrengthLevel } from './PasswordService';
 import { daysBetween, registrableDomain } from '../utils';
 import { DictionaryService } from './DictionaryService';
 
-/** Senha encontrada no dicionário conta no máximo como fraca, por mais longa que pareça. */
+/** Senha encontrada no dicionário (US-2.19) conta no máximo como fraca, por mais longa que pareça. */
 export const DICTIONARY_MAX_SCORE = 40;
 
 const strengthCache = new Map<string, { strength: PasswordStrength; score: number; dictionary?: string }>();

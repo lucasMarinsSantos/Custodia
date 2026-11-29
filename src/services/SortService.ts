@@ -1,7 +1,7 @@
 // Ordenação inteligente
 //  • Inteligente: favoritas + frequência de uso (log) + recência do último acesso (decaimento de 14 dias)
 //  • Recentes: último acesso/alteração • Mais usadas: contador de uso • A–Z: título
-//  • Maior risco: nota de risco do RiskService (força, reutilização, vazamento, idade, 2FA, domínio)
+//  • Maior risco (US-2.13): nota de risco do RiskService (força, reutilização, vazamento, idade, 2FA, domínio)
 
 import { Credential, SortMode } from '../types/models';
 import { RiskContext, RiskService } from './RiskService';

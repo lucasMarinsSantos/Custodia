@@ -9,20 +9,20 @@
 //   Android Keystore → todos os envelopes ficam em preferências cifradas por chave AES do Keystore
 //   Biometria  → DEK cifrada por chave do Keystore que exige autenticação biométrica
 //
-// Perfis e recuperação:
-//   • Perfis: lista `profiles`; cada perfil tem banco (custodia_<id>.sqlite), envelopes (p:<id>:keys),
-//     biometria (bio_<id>), ajustes, bloqueio e 2FA próprios. O cofre único da versão 0.1 vira o primeiro perfil.
-//   • Recuperação reforçada: recuperar troca a DEK e recifra o banco (PRAGMA rekey). Para que os segredos
+// Sprint 2:
+//   • Perfis (US-2.25): lista `profiles`; cada perfil tem banco (custodia_<id>.sqlite), envelopes (p:<id>:keys),
+//     biometria (bio_<id>), ajustes, bloqueio e 2FA próprios. O cofre único da Sprint 1 vira o primeiro perfil.
+//   • Recuperação reforçada (US-2.17): recuperar troca a DEK e recifra o banco (PRAGMA rekey). Para que os segredos
 //     de recuperação ainda válidos continuem valendo sem que o app os conheça, cada método (código, frase, perguntas)
 //     envelopa a SUA chave raiz de recuperação (RK_m), e cada RK_m é ligada à DEK atual por dois envelopes AES-GCM:
 //        segredo m ─PBKDF2→ RK_m ─dekByRk→ DEK        DEK ─rkByDek→ RK_m (para religar à DEK nova na troca)
 //     Trocar um segredo (nova frase, novas perguntas, novo código) gera uma RK_m nova: o envelope antigo copiado,
 //     mesmo com o segredo antigo, só libera uma RK que não está ligada a mais nada. Na recuperação, o método usado
 //     também ganha RK nova, e a DEK antiga deixa de abrir o banco.
-//     Nos cofres da versão 0.1 os segredos envelopam a própria DEK (sem `links`, RK_m = DEK). Na primeira troca esses
+//     Nos cofres da Sprint 1 os segredos envelopam a própria DEK (sem `links`, RK_m = DEK). Na primeira troca esses
 //     envelopes são descartados (manter um deles deixaria a DEK antiga valendo como chave para sempre): o método usado
 //     é refeito com RK nova, um código de recuperação novo é gerado, e frase/perguntas antigas precisam ser refeitas.
-//   • Verificação em duas etapas: TOTP exigido depois da senha mestra e na recuperação (ver seção 2FA).
+//   • Verificação em duas etapas (US-2.16): TOTP exigido depois da senha mestra e na recuperação (ver seção 2FA).
 
 import { aesDecrypt, aesEncrypt, deriveKey, equalBytes, fromB64, fromUtf8, PBKDF2_ITERATIONS, randomBytes, randomInt, safeEqual, sha256Hex, toB64, toHex, utf8, uuid, wipe } from '../crypto';
 import { vaultDb, VaultDatabase } from '../db/Database';
@@ -34,8 +34,10 @@ import { WORDLIST } from '../data/wordlist';
 import { commonPasswords } from './PasswordService';
 import { AuthAttemptEvent, bus, Events } from './events';
 import { TotpService } from './TotpService';
+import { Fido } from '../native/fido';
+import { appParam, parseRegistration, U2fError, verifyAuthentication } from './U2fService';
 
-/** Avisa o histórico de acessos sobre cada tentativa de desbloqueio. */
+/** Avisa o histórico de acessos (US-2.10) sobre cada tentativa de desbloqueio. */
 function reportAttempt(profileId: string, method: AuthAttemptEvent['method'], success: boolean, detail?: string) {
   const ev: AuthAttemptEvent = { profileId, method, success, detail, at: new Date().toISOString() };
   bus.emit(Events.AUTH_ATTEMPT, ev);
@@ -64,9 +66,9 @@ interface VaultKeys {
   recoveryCode: Wrapped;
   questions?: Wrapped & { items: string[] };
   phrase?: Wrapped;
-  /** v2: ligação de cada método com a DEK. Método sem ligação = cofre da versão 0.1 (o envelope guarda a DEK). */
+  /** v2: ligação de cada método com a DEK. Método sem ligação = cofre da Sprint 1 (o envelope guarda a DEK). */
   links?: Partial<Record<RecoveryMethod, RecoveryLink>>;
-  /** 2FA: configuração TOTP cifrada com a DEK (AES-GCM). Ausente = 2FA desativado. */
+  /** 2FA (US-2.16): configuração TOTP cifrada com a DEK (AES-GCM). Ausente = 2FA desativado. */
   twoFactor?: string;
   hint?: string;
   createdAt: string;
@@ -95,7 +97,21 @@ interface TwoFactorConfig {
   backupCodes: { salt: string; hash: string }[];
   /** A biometria dispensa o código (posse do aparelho + inerência). Padrão: sim. */
   allowBiometric: boolean;
+  /** Chaves físicas FIDO U2F (US-3.03): alternativa ao código TOTP. */
+  securityKeys?: SecurityKeyEntry[];
 }
+
+/** Chave física registrada: identificador e chave pública P-256 (base64) e o último contador aceito. */
+export interface SecurityKeyEntry {
+  id: string;
+  name: string;
+  keyHandle: string;
+  publicKey: string;
+  counter: number;
+  addedAt: string;
+}
+
+export const MAX_SECURITY_KEYS = 5;
 
 interface LockoutState {
   failures: number;
@@ -106,6 +122,12 @@ export type UnlockMethod = 'password' | 'biometric' | 'recovery';
 
 /** Após 5 falhas seguidas o desbloqueio fica bloqueado temporariamente (30 s, dobrando a cada falha). */
 export const MAX_FAILURES = 5;
+export const MSG_SERVER_CLEANUP =
+  'Não foi possível apagar no servidor os dados deste perfil (sincronização, links e acesso de emergência). Conecte-se à internet e tente de novo, ou escolha excluir mesmo assim';
+const MSG_2FA_OFF = 'A verificação em duas etapas não está ativa.';
+export const MSG_FACE_SESSION_NONE = 'Não há sessão recente para reabrir com o rosto. Use a senha mestra.';
+export const MSG_FACE_CANCELLED = 'Reconhecimento facial cancelado. Use a senha mestra.';
+export const MSG_FACE_FAILED = 'Não foi possível reconhecer o rosto. Use a senha mestra.';
 const MSG_LOCKED = 'Cofre bloqueado';
 const MSG_BIO_LOCKED = 'Biometria desativada temporariamente por segurança. Use a senha mestra.';
 export const MAX_LOCKOUT_MS = 30 * 60 * 1000;
@@ -113,12 +135,17 @@ export const MIN_QUESTIONS = 3;
 export const MIN_ANSWER_LENGTH = 3;
 /** Após 5 falhas de leitura biométrica a biometria fica desativada por este período (BDD). */
 export const BIOMETRIC_LOCKOUT_MS = 5 * 60 * 1000;
+/** Modo B do desbloqueio facial (US-3.17): janela depois do último uso e teto desde o primeiro desbloqueio. */
+export const FACE_SESSION_WINDOW_MS = 4 * 60 * 60 * 1000;
+export const FACE_SESSION_MAX_MS = 12 * 60 * 60 * 1000;
+/** Motivos de bloqueio automático que o Modo B pode reabrir (nunca o bloqueio manual nem a troca de perfil). */
+export const FACE_SESSION_REASONS = ['inatividade', 'app minimizado', 'reautenticação necessária'];
 
 const k = (profileId: string, name: string) => `p:${profileId}:${name}`;
 
-// Perfis
+// Perfis (US-2.25)
 const PROFILES_KEY = 'profiles';
-/** Chave do cofre único da versão 0.1 (migrada para `profiles`). */
+/** Chave do cofre único da Sprint 1 (migrada para `profiles`). */
 const LEGACY_PROFILE_KEY = 'profile';
 const SELECTED_PROFILE_KEY = 'profileSelected';
 export const MAX_PROFILES = 5;
@@ -126,7 +153,7 @@ export const PROFILE_NAME_MAX = 30;
 export const PROFILE_COLORS = ['#0D9488', '#4F46E5', '#DB2777', '#D97706', '#0284C7', '#7C3AED'];
 const MSG_PROFILE_NOT_FOUND = 'Perfil não encontrado';
 
-// Verificação em duas etapas
+// Verificação em duas etapas (US-2.16)
 /** Códigos de reserva de uso único gerados na ativação (e ao gerar novos). */
 export const BACKUP_CODE_COUNT = 8;
 /** A etapa do código vale por 3 minutos depois da senha; depois disso a senha é pedida de novo. */
@@ -138,7 +165,7 @@ const MSG_2FA_REQUIRED = 'Informe o código de verificação em duas etapas (ou 
 const MSG_2FA_EXPIRED = 'A verificação expirou. Digite a senha mestra novamente.';
 const MSG_WRONG_PASSWORD = 'Senha mestra incorreta.';
 
-// Troca da DEK
+// Troca da DEK (US-2.17)
 const MSG_REKEY_FAILED = 'Não foi possível trocar a chave do cofre. Nada foi alterado: ele continua abrindo como antes.';
 const MSG_REKEY_INTERRUPTED = 'Uma recuperação foi interrompida. Entre com a nova senha mestra definida nela.';
 
@@ -227,7 +254,7 @@ async function unwrapKey(secret: string, w: Wrapped): Promise<Uint8Array | null>
 const aadRkByDek = (m: RecoveryMethod) => utf8(`custodia-rk-by-dek:${m}`);
 const aadDekByRk = (m: RecoveryMethod) => utf8(`custodia-dek-by-rk:${m}`);
 
-/** RK do método `m` a partir da DEK atual (cópia). Sem ligação (versão 0.1): RK = DEK. */
+/** RK do método `m` a partir da DEK atual (cópia). Sem ligação (Sprint 1): RK = DEK. */
 function rkFromDek(keys: VaultKeys, m: RecoveryMethod, dek: Uint8Array): Uint8Array {
   const link = keys.links?.[m];
   return link ? aesDecrypt(dek, fromB64(link.rkByDek), aadRkByDek(m)) : dek.slice();
@@ -380,13 +407,15 @@ function validateProfileName(name: string, others: Profile[]): string {
 
 class VaultServiceImpl {
   private dek: Uint8Array | null = null;
+  /** Modo B: cópia da DEK só em memória (some ao reiniciar o app) e a contagem de falhas de rosto. */
+  private faceSession: { profileId: string; dek: Uint8Array; at: number; startedAt: number; failures: number } | null = null;
   private profile: Profile | null = null;
   settings: AppSettings = { ...DefaultSettings };
 
   // ---------------------------------------------------------------------------
-  // Perfis: cada perfil é um cofre independente
+  // Perfis (US-2.25): cada perfil é um cofre independente
   // ---------------------------------------------------------------------------
-  /** Lista de perfis. Na primeira leitura migra o cofre da versão 0.1 (chave `profile`) para o primeiro perfil. */
+  /** Lista de perfis. Na primeira leitura migra o cofre da Sprint 1 (chave `profile`) para o primeiro perfil. */
   async listProfiles(): Promise<Profile[]> {
     const raw = await Security.secureGet(PROFILES_KEY);
     if (raw) {
@@ -456,7 +485,7 @@ class VaultServiceImpl {
    * bloqueio do próprio perfil. O banco é apagado com secure_delete e os envelopes, a biometria e os ajustes saem do
    * Keystore; sem os envelopes a DEK deixa de existir (apagamento criptográfico), mesmo que sobre algum resto do arquivo.
    */
-  async deleteProfile(id: string, password: string, secondFactor?: string): Promise<void> {
+  async deleteProfile(id: string, password: string, secondFactor?: string, opts: { keepServerData?: boolean } = {}): Promise<void> {
     const list = await this.listProfiles();
     if (!list.some(p => p.id === id)) throw new Error(MSG_PROFILE_NOT_FOUND);
     if (list.length <= 1) throw new Error('Não é possível excluir o único perfil.');
@@ -465,6 +494,10 @@ class VaultServiceImpl {
     const dek = await this.verifyPassword(id, password);
     try {
       if (twoFactor) await this.checkSecondFactor(id, dek, secondFactor!);
+      // Antes de apagar as chaves: sem elas, ninguém mais consegue revogar no servidor o que este perfil publicou
+      // (pacotes de emergência, links, chave pública). Sem resposta do servidor, a exclusão para, a não ser que o
+      // usuário escolha excluir mesmo assim.
+      await this.releaseOffDevice(id, !!opts.keepServerData);
       if (this.profile?.id === id || vaultDb.profileId === id) await this.lock('perfil excluído');
       // 1) some da lista (não pode mais ser aberto); 2) apaga o banco; 3) apaga as chaves
       const rest = list.filter(p => p.id !== id);
@@ -703,11 +736,23 @@ class VaultServiceImpl {
   // ---------------------------------------------------------------------------
   // Desbloqueio
   // ---------------------------------------------------------------------------
+  /** Regra de local (US-3.11): devolve o motivo para recusar a abertura, ou null. A recuperação de emergência não passa por ela. */
+  private unlockGate: (() => Promise<string | null>) | null = null;
+  setUnlockGate(fn: (() => Promise<string | null>) | null) {
+    this.unlockGate = fn;
+  }
+
   private async finishUnlock(profileId: string, dek: Uint8Array, recoveryCode: string | null = null) {
+    if (!recoveryCode && this.unlockGate) {
+      const reason = await this.unlockGate().catch(() => null);
+      if (reason) throw new Error(`Desbloqueio recusado: ${reason}. Vá a um local confiável (Ajustes > Bloqueio por localização).`);
+    }
     const profile = await this.getProfileById(profileId);
     if (!profile) throw new Error('Cofre não encontrado');
     // Outro perfil aberto: a DEK dele sai da memória antes de abrir este
     if (this.dek && this.profile?.id !== profileId) await this.lock('troca de perfil');
+    // Abrir outro perfil apaga a sessão do rosto do perfil anterior, mesmo que ele já estivesse bloqueado
+    if (this.faceSession && this.faceSession.profileId !== profileId) this.clearFaceSession();
     await this.openVault(profileId, dek);
     await Security.secureSet(SELECTED_PROFILE_KEY, profileId);
     this.pendingSecondFactor = null;
@@ -811,7 +856,7 @@ class VaultServiceImpl {
   }
 
   // ---------------------------------------------------------------------------
-  // Verificação em duas etapas
+  // Verificação em duas etapas (US-2.16)
   //
   // Desenho: o 2FA é pedido DEPOIS da senha e ANTES de abrir o banco. Por isso a configuração (segredo TOTP,
   // contador do último código aceito e hashes dos códigos de reserva) não pode ficar no banco; ela fica em
@@ -872,7 +917,7 @@ class VaultServiceImpl {
     try {
       used = await this.attempt(profileId, async () => {
         const keys = await this.getKeys(profileId);
-        if (!keys.twoFactor) throw new Error('A verificação em duas etapas não está ativa.');
+        if (!keys.twoFactor) throw new Error(MSG_2FA_OFF);
         const cfg = openTwoFactor(profileId, dek, keys.twoFactor);
         const kind = matchSecondFactor(cfg, input);
         if (!kind) {
@@ -892,6 +937,93 @@ class VaultServiceImpl {
     reportAttempt(profileId, 'totp', !!used, used === 'backup' ? 'Código de reserva' : used ? undefined : detail);
     if (!used) throw new Error(detail);
     return used;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Chave física FIDO U2F (US-3.03): alternativa ao código TOTP na segunda etapa
+  // ---------------------------------------------------------------------------
+  /** Segunda etapa com a chave física (NFC ou USB) em vez do código. */
+  async verifySecondFactorWithKey(): Promise<void> {
+    const p = this.pendingSecondFactor;
+    if (!p || p.expiresAt <= Date.now()) {
+      this.cancelSecondFactor();
+      throw new Error(MSG_2FA_EXPIRED);
+    }
+    await this.assertNotLockedOut(p.profileId);
+    const keys = await this.getKeys(p.profileId);
+    if (!keys.twoFactor) throw new Error(MSG_2FA_OFF);
+    const cfg = openTwoFactor(p.profileId, p.dek, keys.twoFactor);
+    const list = cfg.securityKeys || [];
+    if (!list.length) throw new Error('Nenhuma chave física cadastrada neste perfil.');
+    const challenge = randomBytes(32);
+    // Ler a chave (cancelar, tempo esgotado, chave de outro cofre) não conta como tentativa: só a verificação conta
+    let r: { index: number; response: Uint8Array };
+    try {
+      r = await Fido.authenticate(challenge, appParam(), list.map(sk => fromB64(sk.keyHandle)));
+    } catch (e: any) {
+      throw new Error(e?.message || 'Não foi possível ler a chave física.');
+    }
+    let ok: string | null;
+    try {
+      ok = await this.attempt(p.profileId, async () => {
+        const entry = list[r.index];
+        if (!entry) return null;
+        try {
+          entry.counter = verifyAuthentication(fromB64(entry.publicKey), challenge, r.response, entry.counter);
+        } catch (e) {
+          if (e instanceof U2fError) return null;
+          throw e;
+        }
+        const sealed = sealTwoFactor(p.profileId, p.dek, cfg);
+        await this.updateKeys(p.profileId, k2 => {
+          k2.twoFactor = sealed;
+        });
+        return entry.name;
+      });
+    } catch (e: any) {
+      reportAttempt(p.profileId, 'totp', false, String(e?.message || e));
+      if ((await this.getLockout(p.profileId)).lockedUntil > Date.now()) this.cancelSecondFactor();
+      throw e;
+    }
+    reportAttempt(p.profileId, 'totp', !!ok, ok ? `Chave física ${ok}` : 'Chave física não reconhecida');
+    if (!ok) {
+      if ((await this.getLockout(p.profileId)).lockedUntil > Date.now()) this.cancelSecondFactor();
+      throw new Error('A chave física não foi reconhecida.');
+    }
+    if (this.pendingSecondFactor !== p) throw new Error(MSG_2FA_EXPIRED);
+    await this.finishUnlock(p.profileId, p.dek);
+  }
+
+  /** Lista das chaves físicas do perfil aberto (sem segredos). */
+  async listSecurityKeys(): Promise<{ id: string; name: string; addedAt: string }[]> {
+    const { profileId, dek } = this.requireOpen();
+    const sealed = (await this.getKeys(profileId)).twoFactor;
+    if (!sealed) return [];
+    return (openTwoFactor(profileId, dek, sealed).securityKeys || []).map(sk => ({ id: sk.id, name: sk.name, addedAt: sk.addedAt }));
+  }
+
+  /** Cadastra uma chave física: exige a senha mestra e o 2FA ativo. */
+  async addSecurityKey(password: string, name: string): Promise<void> {
+    const { profileId } = this.requireOpen();
+    if (!(await this.isTwoFactorEnabled(profileId))) throw new Error('Ative a verificação em duas etapas antes de cadastrar uma chave física.');
+    await this.reauth(password);
+    const label = String(name ?? '').trim().slice(0, 40) || 'Chave física';
+    const reg = parseRegistration(await Fido.register(randomBytes(32), appParam()));
+    const { dek } = this.requireOpen();
+    await this.changeTwoFactor(profileId, dek, cfg => {
+      const list = cfg.securityKeys || [];
+      if (list.length >= MAX_SECURITY_KEYS) throw new Error(`Use no máximo ${MAX_SECURITY_KEYS} chaves físicas.`);
+      if (list.some(sk => sk.keyHandle === toB64(reg.keyHandle))) throw new Error('Esta chave física já está cadastrada.');
+      cfg.securityKeys = [...list, { id: uuid(), name: label, keyHandle: toB64(reg.keyHandle), publicKey: toB64(reg.publicKey), counter: 0, addedAt: new Date().toISOString() }];
+    });
+  }
+
+  async removeSecurityKey(password: string, id: string): Promise<void> {
+    const { profileId, dek } = this.requireOpen();
+    await this.reauth(password);
+    await this.changeTwoFactor(profileId, dek, cfg => {
+      cfg.securityKeys = (cfg.securityKeys || []).filter(sk => sk.id !== id);
+    });
   }
 
   /** Confere a senha mestra do perfil aberto (conta no bloqueio). */
@@ -970,7 +1102,7 @@ class VaultServiceImpl {
     return codes;
   }
 
-  /** Biometria dispensa o código? (, configurável nos Ajustes). */
+  /** Biometria dispensa o código? (US-2.16, configurável nos Ajustes). */
   async setTwoFactorBiometric(allow: boolean): Promise<void> {
     const { profileId, dek } = this.requireOpen();
     await this.changeTwoFactor(profileId, dek, cfg => {
@@ -982,7 +1114,7 @@ class VaultServiceImpl {
     const copy = dek.slice();
     try {
       await this.updateKeys(profileId, keys => {
-        if (!keys.twoFactor) throw new Error('A verificação em duas etapas não está ativa.');
+        if (!keys.twoFactor) throw new Error(MSG_2FA_OFF);
         const cfg = openTwoFactor(profileId, copy, keys.twoFactor);
         change(cfg);
         keys.twoFactor = sealTwoFactor(profileId, copy, cfg);
@@ -1001,6 +1133,7 @@ class VaultServiceImpl {
     if (!avail.available) throw new Error(avail.reason || 'Biometria indisponível neste aparelho.');
     if (!this.profile || !this.dek) throw new Error(MSG_LOCKED);
     await Security.biometricEnroll(`bio_${this.profile.id}`, toB64(this.dek), 'Ativar desbloqueio biométrico', 'Confirme sua digital ou rosto');
+    this.clearFaceSession();
     await Security.secureRemove(k(this.profile.id, 'bioLockout'));
     await this.updateSettings({ biometricEnabled: true });
   }
@@ -1008,7 +1141,90 @@ class VaultServiceImpl {
   async disableBiometric(): Promise<void> {
     if (!this.profile) return;
     await Security.biometricRemove(`bio_${this.profile.id}`);
+    this.clearFaceSession();
     await this.updateSettings({ biometricEnabled: false });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Copiar para outro perfil (M-02, BDD "Credencial visível em ambos"): os perfis têm bancos e chaves separados,
+  // então a credencial é COPIADA (duas cópias independentes). Exige a senha mestra do outro perfil, que conta no
+  // bloqueio dele. O hash de integridade do outro banco é atualizado para não gerar falso alerta.
+  // ---------------------------------------------------------------------------
+  async copyToProfile(targetId: string, password: string, docs: { collection: 'credentials' | 'notes'; doc: { id: string } }[]): Promise<number> {
+    const { profileId } = this.requireOpen();
+    if (targetId === profileId) throw new Error('Escolha outro perfil.');
+    if (!(await this.getProfileById(targetId))) throw new Error(MSG_PROFILE_NOT_FOUND);
+    const dek = await this.attempt(targetId, () => this.unwrapMaster(targetId, password));
+    reportAttempt(targetId, 'password', !!dek, dek ? 'Cópia de outro perfil' : 'Senha mestra incorreta');
+    if (!dek) throw new Error(MSG_WRONG_PASSWORD);
+    const other = new VaultDatabase();
+    try {
+      await other.open(targetId, toHex(dek));
+      const now = new Date().toISOString();
+      for (const d of docs) await other.put(d.collection, { ...d.doc, id: uuid(), folderId: null, createdAt: now, updatedAt: now } as any, { silent: true });
+      await Security.secureSet(k(targetId, 'digest'), await other.contentDigest());
+    } finally {
+      other.close();
+      wipe(dek);
+    }
+    const fileHash = await Security.sha256File(VaultDatabase.fileName(targetId)).catch(() => null);
+    if (fileHash) await Security.secureSet(k(targetId, 'dbhash'), fileHash);
+    return docs.length;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Desbloqueio facial, Modo B (US-3.17): reabre uma sessão recente com o rosto, mesmo na classe fraca.
+  // Desligado por padrão. A DEK fica só em memória: reiniciar o app, trocar a senha, a DEK ou a biometria, trocar
+  // de perfil, 5 falhas, o fim da janela (4 h) ou do teto (12 h) apagam. Não dispensa o 2FA (completeUnlock com
+  // método "password") nem a reautenticação das regras por pasta.
+  // ---------------------------------------------------------------------------
+  private rememberFaceSession(profileId: string, dek: Uint8Array) {
+    const now = Date.now();
+    const prev = this.faceSession && this.faceSession.profileId === profileId ? this.faceSession : null;
+    // Sessão de outro perfil: sai da memória antes (só existe uma sessão por vez)
+    if (this.faceSession && !prev) this.clearFaceSession();
+    // O teto de 12 h conta desde o primeiro desbloqueio com a senha, não desde cada reabertura
+    const startedAt = prev ? prev.startedAt : now;
+    if (prev) wipe(prev.dek);
+    this.faceSession = { profileId, dek: dek.slice(), at: now, startedAt, failures: prev ? prev.failures : 0 };
+  }
+
+  /** Apaga a sessão do Modo B da memória. */
+  clearFaceSession() {
+    if (this.faceSession) wipe(this.faceSession.dek);
+    this.faceSession = null;
+  }
+
+  /** Há uma sessão recente para reabrir com o rosto neste perfil? */
+  faceSessionAvailable(profileId: string, now = Date.now()): boolean {
+    const f = this.faceSession;
+    if (!f || f.profileId !== profileId) return false;
+    if (now - f.at > FACE_SESSION_WINDOW_MS || now - f.startedAt > FACE_SESSION_MAX_MS) {
+      this.clearFaceSession();
+      return false;
+    }
+    return true;
+  }
+
+  /** Mostra o rosto/digital (classe fraca) e devolve a DEK da sessão recente. A DEK devolvida é uma cópia. */
+  async verifyFaceSession(profileId: string): Promise<Uint8Array> {
+    if (!this.faceSessionAvailable(profileId)) throw new Error(MSG_FACE_SESSION_NONE);
+    try {
+      const ok = await Security.weakConfirm('Desbloquear Custódia', 'Use o reconhecimento facial para voltar à sessão recente');
+      if (ok !== true) throw Object.assign(new Error(MSG_FACE_FAILED), { code: 'E_NOT_CONFIRMED' });
+    } catch (e: any) {
+      const code = String(e?.code || '');
+      if (code === 'E_NOT_RECOGNIZED' && this.faceSession) {
+        this.faceSession.failures += 1;
+        reportAttempt(profileId, 'biometric', false, 'Rosto não reconhecido');
+        if (this.faceSession.failures >= MAX_FAILURES) this.clearFaceSession();
+      }
+      throw new Error(code === 'E_CANCELLED' ? MSG_FACE_CANCELLED : MSG_FACE_FAILED);
+    }
+    const f = this.faceSession;
+    if (!f || f.profileId !== profileId) throw new Error(MSG_FACE_SESSION_NONE);
+    reportAttempt(profileId, 'biometric', true, 'Sessão recente (rosto)');
+    return f.dek.slice();
   }
 
   // ---------------------------------------------------------------------------
@@ -1073,15 +1289,15 @@ class VaultServiceImpl {
   }
 
   /**
-   * Redefine a senha mestra usando código de recuperação, perguntas ou frase (/1.18, reforçada na).
+   * Redefine a senha mestra usando código de recuperação, perguntas ou frase (US-1.17/1.18, reforçada na US-2.17).
    *  • Com o 2FA ativo, exige também o código TOTP ou um código de reserva, verificado ANTES de qualquer mudança
    *    (quem só tem a frase não consegue trocar a senha do dono).
    *  • Gera uma DEK nova e recifra o banco (PRAGMA rekey): envelopes antigos copiados, a biometria e a DEK antiga
    *    deixam de abrir o cofre. Os segredos ainda válidos dos outros métodos continuam valendo (a RK deles é
    *    religada à DEK nova); o método usado ganha RK nova.
    *  • O código de recuperação é de uso único: após o uso, um novo código é gerado e devolvido (também quando o código
-   *    era da versão 0.1 e precisou ser descartado).
-   * @returns o código novo (ou null) e os métodos descartados (cofres da versão 0.1), que precisam ser refeitos
+   *    era da Sprint 1 e precisou ser descartado).
+   * @returns o código novo (ou null) e os métodos descartados (cofres da Sprint 1), que precisam ser refeitos
    */
   async recover(
     profileId: string,
@@ -1091,6 +1307,7 @@ class VaultServiceImpl {
     secondFactor?: string,
   ): Promise<{ newRecoveryCode: string | null; dropped: RecoveryMethod[] }> {
     if (!RECOVERY_METHODS.includes(method)) throw new Error('Método de recuperação inválido.');
+    this.clearFaceSession();
     const err = MasterPasswordPolicy.error(newPassword);
     if (err) throw new Error(err);
     if ((await this.isTwoFactorEnabled(profileId)) && !secondFactor?.trim()) throw new Error(MSG_2FA_REQUIRED);
@@ -1123,7 +1340,7 @@ class VaultServiceImpl {
   }
 
   // ---------------------------------------------------------------------------
-  // Troca da DEK
+  // Troca da DEK (US-2.17)
   // ---------------------------------------------------------------------------
   private rekeyHooks: ((profileId: string, oldDek: Uint8Array, newDek: Uint8Array) => Promise<void>)[] = [];
 
@@ -1159,7 +1376,7 @@ class VaultServiceImpl {
    * Monta os envelopes da DEK nova (lento: PBKDF2), sem gravar nada.
    *  • método usado: RK nova envelopada pelo mesmo segredo (código: um código novo);
    *  • outros métodos com ligação: a RK deles é religada à DEK nova;
-   *  • métodos sem ligação (versão 0.1, RK = DEK antiga): descartados; o código, nesse caso, é refeito.
+   *  • métodos sem ligação (Sprint 1, RK = DEK antiga): descartados; o código, nesse caso, é refeito.
    */
   private async buildRotatedKeys(profileId: string, oldDek: Uint8Array, newDek: Uint8Array, used: RecoveryMethod, rewrap: string | null, newPassword: string) {
     const current = await this.getKeys(profileId);
@@ -1240,6 +1457,7 @@ class VaultServiceImpl {
     if (!dek) throw new Error('Senha atual incorreta.');
     const wrapped = await wrapKey(next, dek);
     wipe(dek);
+    this.clearFaceSession();
     await this.updateKeys(profileId, k2 => {
       k2.master = wrapped;
       k2.passwordSetAt = new Date().toISOString();
@@ -1256,7 +1474,7 @@ class VaultServiceImpl {
   }
 
   /**
-   * Reautenticação com o cofre aberto (regra "reautenticar para ver/copiar" das pastas): senha mestra ou
+   * Reautenticação com o cofre aberto (regra "reautenticar para ver/copiar" das pastas, US-2.24): senha mestra ou
    * biometria. A DEK devolvida pela biometria precisa ser a do cofre aberto; ela é apagada logo em seguida e a prova
    * biométrica não fica valendo para o login.
    */
@@ -1273,7 +1491,7 @@ class VaultServiceImpl {
   }
 
   // ---------------------------------------------------------------------------
-  // Backup cifrado: a DEK nunca sai do serviço
+  // Backup cifrado (US-2.05): a DEK nunca sai do serviço
   // ---------------------------------------------------------------------------
   /** Chave derivada da DEK por HKDF-SHA256 (ex.: chave de um arquivo de backup). */
   deriveSubkey(salt: Uint8Array, info: string, len = 32): Uint8Array {
@@ -1283,7 +1501,7 @@ class VaultServiceImpl {
 
   /**
    * Cópia dos envelopes que vão dentro do arquivo de backup: a DEK pela senha mestra e o código de recuperação.
-   * Desde a o código libera uma chave de recuperação (RK) ligada à DEK; nesse caso vai junto a ligação
+   * Desde a US-2.17 o código libera uma chave de recuperação (RK) ligada à DEK; nesse caso vai junto a ligação
    * `recoveryLink` (DEK cifrada pela RK), sem a qual o código não abriria o backup em outro aparelho.
    */
   async backupEnvelopes(): Promise<{ master: Wrapped; recoveryCode: Wrapped; recoveryLink?: string }> {
@@ -1305,6 +1523,24 @@ class VaultServiceImpl {
 
   private afterCloseHooks: ((profileId: string) => Promise<void>)[] = [];
 
+  private profileDeleteHooks: ((profileId: string) => Promise<unknown>)[] = [];
+
+  /** Roda as rotinas de limpeza fora do aparelho; sem resposta, só segue se o usuário escolheu excluir mesmo assim. */
+  private async releaseOffDevice(profileId: string, keepServerData: boolean) {
+    for (const hook of this.profileDeleteHooks) {
+      try {
+        await hook(profileId);
+      } catch (e) {
+        if (!keepServerData) throw new Error(`${MSG_SERVER_CLEANUP} (${String((e as Error)?.message || e)})`);
+      }
+    }
+  }
+
+  /** Registra rotinas que liberam os dados do perfil fora do aparelho (servidor) antes de excluí-lo. */
+  onBeforeProfileDelete(hook: (profileId: string) => Promise<unknown>) {
+    this.profileDeleteHooks.push(hook);
+  }
+
   /** Registra rotinas executadas depois que o banco foi fechado (ex.: hash do arquivo cifrado). */
   onAfterClose(hook: (profileId: string) => Promise<void>) {
     this.afterCloseHooks.push(hook);
@@ -1318,6 +1554,8 @@ class VaultServiceImpl {
     if (!this.dek) return Promise.resolve();
     const dek = this.dek;
     const profileId = vaultDb.profileId;
+    if (profileId && this.settings.faceSessionEnabled && FACE_SESSION_REASONS.includes(reason)) this.rememberFaceSession(profileId, dek);
+    else this.clearFaceSession();
     this.dek = null; // a partir daqui isUnlocked = false
     bus.emit(Events.LOCKED, reason);
     return Promise.all(this.beforeLockHooks.map(h => h().catch(() => {}))).then(async () => {

@@ -1,4 +1,4 @@
-// Importação por foto ou captura de tela com OCR local
+// Importação por foto ou captura de tela com OCR local (US-2.04)
 // O reconhecimento roda no aparelho (Tesseract, idiomas por+eng, módulo CustodiaOcr). A imagem nunca chega ao JS
 // e não é salva: o módulo nativo apaga o arquivo temporário da câmera assim que termina. O texto reconhecido fica
 // só na memória da tela, que o descarta ao sair.

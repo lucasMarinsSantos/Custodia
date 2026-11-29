@@ -9,6 +9,14 @@ import { AUTOFILL_REQUEST_EVENT, AutofillService } from '../services/AutofillSer
 import { APPROVAL_EVENT, Approval, BRIDGE_EVENT, BridgeApprovals } from '../services/BrowserBridgeService';
 import { bus, toast } from '../services/events';
 import { navigateWhenReady } from '../navigation/navigationRef';
+import { DEEP_LINK_EVENT, DeepLinkService } from '../services/DeepLinkService';
+
+/** Link custodia://receber pendente: só abre a tela de recebimento (o cofre já está aberto aqui). */
+function openReceiveScreen(attempt = 0) {
+  if (!DeepLinkService.peek()) return;
+  if (navigateWhenReady('Receive')) return;
+  if (attempt < 10) setTimeout(() => openReceiveScreen(attempt + 1), 200);
+}
 
 /** Tenta navegar algumas vezes: logo após o desbloqueio a pilha de telas ainda está montando. */
 function openRequestScreen(attempt = 0) {
@@ -22,6 +30,8 @@ export function IntegrationHost() {
 
   useEffect(() => {
     openRequestScreen();
+    openReceiveScreen();
+    const offLink = bus.on(DEEP_LINK_EVENT, () => openReceiveScreen());
     const offRequest = bus.on(AUTOFILL_REQUEST_EVENT, () => openRequestScreen());
     const offApproval = bus.on(APPROVAL_EVENT, () => setApprovals(BridgeApprovals.pending()));
     const offBridge = bus.on(BRIDGE_EVENT, (p?: { pairFailed?: string }) => {
@@ -31,6 +41,7 @@ export function IntegrationHost() {
       offRequest();
       offApproval();
       offBridge();
+      offLink();
     };
   }, []);
 

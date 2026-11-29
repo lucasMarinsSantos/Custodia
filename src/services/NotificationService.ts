@@ -1,4 +1,4 @@
-// Notificações do sistema para alertas de segurança
+// Notificações do sistema para alertas de segurança (US-2.10)
 // Disparadas no evento ALERT quando "Notificações de segurança" está ligado nos ajustes e, a cada tentativa de
 // desbloqueio que falha (cofre aberto ou fechado), "Tentativa de acesso falha" com a data e a hora.
 //
@@ -28,6 +28,8 @@ const SAFE_TEXT: Record<AlertType, [string, string]> = {
   sync: ['Sincronização', 'Há um aviso sobre a sincronização do cofre. Abra o Custódia para ver.'],
   policy: ['Regra de segurança', 'Uma regra de segurança de pasta não foi cumprida. Abra o Custódia para ver.'],
   new_device: ['Novo aparelho', 'Um novo aparelho foi conectado ao seu cofre. Abra o Custódia para ver.'],
+  emergency: ['Pedido de acesso de emergência', 'Um contato de confiança pediu acesso ao seu cofre. Abra o Custódia para negar em até 24 horas.'],
+  password_policy: ['Política de senha mudou', 'Um serviço do seu cofre mudou as regras de senha. Abra o Custódia para ver.'],
 };
 
 export function safeNotification(type: AlertType): { title: string; body: string } {

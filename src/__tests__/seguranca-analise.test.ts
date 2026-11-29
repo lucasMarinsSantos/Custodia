@@ -1,8 +1,8 @@
-// Segurança: funções puras (sem banco)
-//  • teste de dicionário (gerador, cadastro e lista de senhas comuns nas credenciais salvas)
-//  • duplicatas e classificação por risco (inclui a ordenação "Maior risco")
-//  • metadados do painel
-//  • verificação de URL/SSL (com a checagem TLS nativa simulada)
+// Sprint 2, grupo segurança: funções puras (sem banco)
+//  • US-2.19 teste de dicionário (gerador, cadastro e lista de senhas comuns nas credenciais salvas)
+//  • US-2.13 duplicatas e classificação por risco (inclui a ordenação "Maior risco")
+//  • US-2.15 metadados do painel
+//  • US-2.09 verificação de URL/SSL (com a checagem TLS nativa simulada)
 import { DictionaryService } from '../services/DictionaryService';
 import { AnalysisService, analyzeCached, strengthOf } from '../services/AnalysisService';
 import { PasswordService } from '../services/PasswordService';
@@ -21,7 +21,7 @@ const NOW = Date.parse('2026-11-03T12:00:00Z');
 const ago = (days: number) => new Date(NOW - days * DAY).toISOString();
 const cred = (p: Partial<Credential>) => newCredential({ title: 'Conta', createdAt: ago(1), passwordChangedAt: ago(1), ...p });
 
-describe(': teste da senha contra dicionário', () => {
+describe('US-2.19: teste da senha contra dicionário', () => {
   it('reconhece senhas comuns, palavras e as variações de um ataque de dicionário', () => {
     expect(DictionaryService.check('123456')).toMatchObject({ found: true, source: 'common' });
     expect(DictionaryService.check('Flamengo')).toMatchObject({ found: true });
@@ -76,7 +76,7 @@ describe(': teste da senha contra dicionário', () => {
   });
 });
 
-describe(': credenciais duplicadas', () => {
+describe('US-2.13: credenciais duplicadas', () => {
   it('BDD "Senhas repetidas encontradas": Facebook e Instagram com a mesma senha aparecem em "Senhas Reutilizadas"', () => {
     const fb = cred({ title: 'Facebook', url: 'facebook.com', username: 'lucas', password: 'Mesma#Senha2026' });
     const ig = cred({ title: 'Instagram', url: 'instagram.com', username: 'lucas', password: 'Mesma#Senha2026' });
@@ -127,7 +127,7 @@ describe(': credenciais duplicadas', () => {
   });
 });
 
-describe(': classificação por risco e ordenação "Maior risco"', () => {
+describe('US-2.13: classificação por risco e ordenação "Maior risco"', () => {
   it('pontua de 0 a 100 combinando força, dicionário, reutilização, vazamento, idade e validade', () => {
     const weak = cred({ title: 'Fraca', password: '123456', category: 'finance' });
     const strong = cred({ title: 'Forte', password: 'x9#Lq!v2Tz$8mWp&Rk4e' });
@@ -182,7 +182,7 @@ describe(': classificação por risco e ordenação "Maior risco"', () => {
   });
 });
 
-describe(': metadados do cofre', () => {
+describe('US-2.15: metadados do cofre', () => {
   it('conta por categoria, faixa de idade, força e uso, sem expor senhas', () => {
     const f = newFolder('Trabalho');
     const creds = [
@@ -211,7 +211,7 @@ describe(': metadados do cofre', () => {
   });
 });
 
-describe(': verificação de URL/SSL', () => {
+describe('US-2.09: verificação de URL/SSL', () => {
   const okTls = (host: string, extra: Partial<TlsInfo> = {}): TlsInfo => ({
     reachable: true,
     valid: true,

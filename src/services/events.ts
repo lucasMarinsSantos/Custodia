@@ -36,9 +36,16 @@ export const Events = {
   AUTH_ATTEMPT: 'authAttempt',
   /** Novo alerta de segurança (AlertService). */
   ALERT: 'alert',
-  /** Lista de perfis alterada (criado, renomeado, excluído ou trocado). */
+  /** Lista de perfis alterada (criado, renomeado, excluído ou trocado) (US-2.25). */
   PROFILES_CHANGED: 'profilesChanged',
+  /** Evento para a auditoria (US-3.16): { kind, detail }. Quem grava é o AuditService. */
+  AUDIT: 'audit',
 } as const;
+
+/** Pede o registro de uma ação na auditoria sem importar o AuditService (evita ciclos de importação). */
+export function audit(kind: string, detail = '') {
+  bus.emit(Events.AUDIT, { kind, detail });
+}
 
 export interface AuthAttemptEvent {
   profileId: string;

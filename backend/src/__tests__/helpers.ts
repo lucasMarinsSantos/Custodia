@@ -6,7 +6,7 @@ import { loadConfig, type Config, type Limits, type RateLimits } from '../config
 import { openDatabase, type DB } from '../db';
 import type { Express } from 'express';
 
-export function makeApp(overrides: { limits?: Partial<Limits>; rateLimits?: Partial<RateLimits>; tokenTtlSeconds?: number } = {}): { app: Express; db: DB; config: Config } {
+export function makeApp(overrides: { limits?: Partial<Limits>; rateLimits?: Partial<RateLimits>; tokenTtlSeconds?: number; now?: () => number; emergencyWaitMs?: number } = {}): { app: Express; db: DB; config: Config } {
   const base = loadConfig({ NODE_ENV: 'test', JWT_SECRET: 'segredo-de-teste-com-mais-de-32-caracteres' });
   const config: Config = {
     ...base,

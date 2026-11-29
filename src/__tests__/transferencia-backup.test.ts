@@ -1,4 +1,4 @@
-// Backup cifrado automático e restauração, com o banco e o módulo nativo em memória
+// US-2.05 Backup cifrado automático e restauração, com o banco e o módulo nativo em memória
 import { Vault } from '../services/VaultService';
 import { Repo, newCredential, newFolder } from '../services/Repository';
 import { vaultDb } from '../db/Database';
@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe('BDD: Backup criptografado', () => {
-  it('Cenário: Exportar arquivo de backup local, "Criar Backup" com a senha mestra gera um arquivo criptografado (.custodia) salvo no armazenamento local', async () => {
+  it('Cenário: Exportar arquivo de backup local — "Criar Backup" com a senha mestra gera um arquivo criptografado (.custodia) salvo no armazenamento local', async () => {
     await expect(BackupService.createBackup('senha-errada')).rejects.toThrow('Senha mestra incorreta.');
     const r = await BackupService.createBackup(MASTER);
     expect(r.name.endsWith(BACKUP_EXT)).toBe(true);
@@ -44,7 +44,7 @@ describe('BDD: Backup criptografado', () => {
     expect((await BackupService.status()).lastAt).toBeTruthy();
   });
 
-  it('Cenário: Restaurar de um backup com senha incorreta, exibe "Falha na descriptografia. Senha inválida."', async () => {
+  it('Cenário: Restaurar de um backup com senha incorreta — exibe "Falha na descriptografia. Senha inválida."', async () => {
     const { json } = await BackupService.build();
     // Novo celular: o arquivo chega pelo seletor do sistema e abre sem depender do Keystore deste aparelho
     __queuePickedFile({ name: 'meu.custodia', mime: 'application/octet-stream', size: json.length, base64: toB64(utf8(json)) });

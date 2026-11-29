@@ -1,6 +1,6 @@
-// Telas da Segurança: render e interação com dados reais do cofre (banco simulado)
-//  • Central de segurança e estatísticas, vazamentos, verificação de site,
-//    histórico de acessos e alertas, duplicatas e risco, aviso de dicionário
+// Telas da Sprint 2, grupo segurança: render e interação com dados reais do cofre (banco simulado)
+//  • Central de segurança e estatísticas (US-2.15), vazamentos (US-2.08), verificação de site (US-2.09),
+//    histórico de acessos e alertas (US-2.10), duplicatas e risco (US-2.13), aviso de dicionário (US-2.19)
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Alert, Text } from 'react-native';
@@ -239,7 +239,7 @@ describe('Telas de segurança', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('CredentialDetail', { id: leakedId });
   });
 
-  it(': aviso de dicionário no cadastro; o gerador não mostra o aviso para a senha gerada', async () => {
+  it('US-2.19: aviso de dicionário no cadastro; o gerador não mostra o aviso para a senha gerada', async () => {
     const { r } = await render(CredentialEditScreen, {});
     const field = (label: string) => r.root.findAll(n => n.props.accessibilityLabel?.startsWith(label) && n.props.onChangeText && typeof n.type === 'string')[0];
     await act(async () => field('Senha').props.onChangeText('Flamengo2024!'));

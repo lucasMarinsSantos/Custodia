@@ -1,4 +1,4 @@
-// Credenciais duplicadas: senhas reutilizadas, contas repetidas (mesmo site e usuário) e senhas parecidas
+// Credenciais duplicadas (US-2.13): senhas reutilizadas, contas repetidas (mesmo site e usuário) e senhas parecidas
 // Ações: trocar a senha (abre o cadastro) e mesclar contas repetidas (com confirmação).
 import React from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';

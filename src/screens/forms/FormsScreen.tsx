@@ -1,4 +1,4 @@
-// Cartões, endereços e identidades (Listagem de Endereços).
+// Cartões, endereços e identidades (US-2.02, tela 3.10 "Listagem de Endereços" dos wireframes).
 // Dados sensíveis aparecem mascarados na lista (cartão: só os 4 últimos dígitos; CPF parcial).
 import React, { useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';

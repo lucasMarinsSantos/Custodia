@@ -1,5 +1,5 @@
 /* eslint-disable no-bitwise -- HOTP/Base32 dependem de deslocamentos e máscaras de bits (RFC 4226 e RFC 4648) */
-// Senhas de uso único baseadas em tempo
+// Senhas de uso único baseadas em tempo (US-2.16)
 //  • HOTP (RFC 4226): HMAC-SHA1(segredo, contador de 8 bytes) → truncamento dinâmico → 6 dígitos
 //  • TOTP (RFC 6238): HOTP com contador = floor(tempo Unix / 30 s)
 //  • Base32 (RFC 4648) para o segredo, no formato que os apps autenticadores leem do QR Code

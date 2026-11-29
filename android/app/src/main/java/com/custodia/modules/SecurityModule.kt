@@ -258,6 +258,49 @@ class SecurityModule(private val ctx: ReactApplicationContext) : ReactContextBas
     promise.resolve(map)
   }
 
+  /**
+   * Diagnóstico do desbloqueio facial (US-3.17): o que o aparelho oferece. `strong` e `weak` dizem se há alguma
+   * biometria cadastrada nessa classe (o rosto de muitos aparelhos é só `weak`). `faceHardware`, `fingerprintHardware`
+   * e `irisHardware` vêm dos recursos do sistema. A biometria forte é a que protege a chave do cofre (Modo A).
+   */
+  @ReactMethod
+  fun biometricCapabilities(promise: Promise) {
+    val map = Arguments.createMap()
+    val bm = BiometricManager.from(ctx)
+    val pm = ctx.packageManager
+    map.putInt("strongStatus", bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG))
+    map.putInt("weakStatus", bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK))
+    map.putBoolean("strong", bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS)
+    map.putBoolean("weak", bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS)
+    map.putBoolean("faceHardware", pm.hasSystemFeature("android.hardware.biometrics.face") || pm.hasSystemFeature("android.hardware.face"))
+    map.putBoolean("fingerprintHardware", pm.hasSystemFeature("android.hardware.fingerprint"))
+    map.putBoolean("irisHardware", pm.hasSystemFeature("android.hardware.biometrics.iris"))
+    map.putInt("sdk", Build.VERSION.SDK_INT)
+    promise.resolve(map)
+  }
+
+  /**
+   * Confirmação com biometria fraca (rosto sem classe forte), sem chave do Keystore (Modo B da US-3.17).
+   * Só diz se a pessoa foi reconhecida; quem decide o que isso libera (a janela de sessão recente) é o app.
+   */
+  @ReactMethod
+  fun weakConfirm(title: String, subtitle: String, promise: Promise) {
+    try {
+      if (BiometricManager.from(ctx).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) != BiometricManager.BIOMETRIC_SUCCESS) {
+        return promise.reject("E_NOT_ENROLLED", "Nenhum rosto ou digital cadastrado no aparelho.")
+      }
+      prompt(
+          title,
+          subtitle,
+          null,
+          { _ -> promise.resolve(true) },
+          { code, msg -> promise.reject(code, msg) },
+          BiometricManager.Authenticators.BIOMETRIC_WEAK)
+    } catch (e: Exception) {
+      promise.reject("E_BIOMETRIC", e.message, e)
+    }
+  }
+
   private fun bioKeyAlias(alias: String) = "custodia_bio_$alias"
 
   private fun createBioKey(alias: String): SecretKey {
@@ -282,6 +325,7 @@ class SecurityModule(private val ctx: ReactApplicationContext) : ReactContextBas
       crypto: BiometricPrompt.CryptoObject?,
       onSuccess: (BiometricPrompt.AuthenticationResult) -> Unit,
       onError: (String, String) -> Unit,
+      authenticators: Int = BiometricManager.Authenticators.BIOMETRIC_STRONG,
   ) {
     val activity = ctx.currentActivity as? FragmentActivity
     if (activity == null) {
@@ -331,7 +375,7 @@ class SecurityModule(private val ctx: ReactApplicationContext) : ReactContextBas
                 .setTitle(title)
                 .setSubtitle(subtitle)
                 .setNegativeButtonText("Usar senha mestra")
-                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .setAllowedAuthenticators(authenticators)
                 .setConfirmationRequired(false)
                 .build()
         promptRef = prompt
@@ -413,6 +457,30 @@ class SecurityModule(private val ctx: ReactApplicationContext) : ReactContextBas
   @ReactMethod
   fun hasBiometricKey(alias: String, promise: Promise) {
     promise.resolve(bioPrefs.contains(alias) && keyStore.containsAlias(bioKeyAlias(alias)))
+  }
+
+  /**
+   * Gera um par RSA para SSH (US-3.10). Fora do Keystore de propósito: a chave privada precisa ser exportável
+   * para o usuário usar no computador. Ela volta ao JS, que grava no banco cifrado.
+   */
+  @ReactMethod
+  fun generateRsa(bits: Int, promise: Promise) {
+    if (bits != 2048 && bits != 3072 && bits != 4096) return promise.reject("E_ARGS", "Tamanho de chave inválido")
+    Util.io.execute {
+      try {
+        val gen = java.security.KeyPairGenerator.getInstance("RSA")
+        gen.initialize(bits, random)
+        val pair = gen.generateKeyPair()
+        val pub = pair.public as java.security.interfaces.RSAPublicKey
+        val map = Arguments.createMap()
+        map.putString("modulus", Util.b64(pub.modulus.toByteArray()))
+        map.putString("exponent", Util.b64(pub.publicExponent.toByteArray()))
+        map.putString("pkcs8", Util.b64(pair.private.encoded))
+        promise.resolve(map)
+      } catch (e: Exception) {
+        promise.reject("E_RSA", e.message ?: "Falha ao gerar a chave RSA", e)
+      }
+    }
   }
 
   /** SHA-256 de um arquivo (nome simples = banco em getDatabasePath). */

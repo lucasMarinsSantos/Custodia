@@ -1,7 +1,7 @@
-// Classificação por risco
+// Classificação por risco (US-2.13)
 // Cada credencial recebe uma nota de 0 a 100 (quanto maior, mais urgente tratar) e um nível crítico/alto/médio/
 // baixo, com os fatores que pesaram: força da senha (inclui o teste de dicionário), reutilização, vazamento
-// (HIBP), senha de dicionário, idade, validade vencida, 2FA disponível no serviço e não registrado, e endereço suspeito.
+// (HIBP), senha de dicionário (US-2.19), idade, validade vencida, 2FA disponível no serviço e não registrado, e endereço suspeito.
 // Serviços sensíveis (bancos, e-mail, governo, trabalho) pesam mais: quem invade o e-mail recupera o resto.
 // É síncrono (usa o cache de vazamentos já carregado) para servir também à ordenação "Maior risco".
 

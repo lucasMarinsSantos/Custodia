@@ -1,4 +1,4 @@
-// Ajustes › Preenchimento automático: status do serviço de acessibilidade, liga/desliga,
+// Ajustes › Preenchimento automático (US-2.01): status do serviço de acessibilidade, liga/desliga,
 // verificação de URL, restrições do Android e trocas de senha percebidas (requisito 36).
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';

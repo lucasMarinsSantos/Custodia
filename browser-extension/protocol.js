@@ -1,4 +1,4 @@
-// Custódia Connect: protocolo do canal com o app (Web Crypto, sem dependências)
+// Custódia Connect — protocolo do canal com o app (Web Crypto, sem dependências)
 //
 // Versão gêmea de `src/services/BridgeProtocol.ts` (app). As duas são testadas uma contra a outra no Jest
 // (`src/__tests__/integracao-extensao.test.ts`): qualquer mudança aqui precisa ser repetida lá.

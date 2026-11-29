@@ -36,7 +36,7 @@ describe('Conta e login', () => {
 
   it('health responde sem autenticação', async () => {
     const r = await request(app).get('/api/health').expect(200);
-    expect(r.body).toMatchObject({ status: 'ok', version: '2.0.0' });
+    expect(r.body).toMatchObject({ status: 'ok', version: '3.0.0' });
     expect(r.headers['x-powered-by']).toBeUndefined();
     expect(r.headers['x-content-type-options']).toBe('nosniff');
   });

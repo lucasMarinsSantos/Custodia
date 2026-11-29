@@ -1,5 +1,6 @@
-// Vazamentos de senhas: relatório das contas comprometidas, verificação manual e automática
+// Vazamentos de senhas (US-2.08): relatório das contas comprometidas, verificação manual e automática
 // Privacidade: só os 5 primeiros caracteres do SHA-1 de cada senha saem do aparelho (k-anonimato, BreachService).
+import { EmailBreachCard } from '../../components/EmailBreachCard';
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Badge, Banner, Button, Card, EmptyState, Icon, ListCard, ProgressBar, Screen, Section, ToggleRow } from '../../components/ui';
@@ -134,6 +135,7 @@ export default function BreachReportScreen({ navigation }: any) {
           <ToggleRow icon="refresh-cw" title="Verificar automaticamente" subtitle="Ao salvar ou trocar uma senha e a cada 7 dias. Sem internet, a verificação fica para depois." value={auto} onChange={toggleAuto} last />
         </ListCard>
       </Section>
+      <EmailBreachCard onConfigure={() => navigation.navigate('ServiceAccounts')} />
     </Screen>
   );
 }

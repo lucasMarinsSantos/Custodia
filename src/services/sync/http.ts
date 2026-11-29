@@ -261,6 +261,18 @@ export class SyncHttpClient implements SyncTransport {
     }
   }
 
+  /** Requisição autenticada genérica (compartilhamento, emergência, chaves, gerador). O chamador valida a resposta. */
+  request(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<any> {
+    if (!/^\/api\/[A-Za-z0-9/_?=&.-]{1,200}$/.test(path)) throw new Error('Caminho inválido');
+    return this.authed(method, path, body);
+  }
+
+  /** Requisição sem login (bases públicas de domínios e regras de senha). */
+  publicGet(path: string): Promise<any> {
+    if (!/^\/api\/public\/[A-Za-z0-9/_?=&.-]{1,200}$/.test(path)) throw new Error('Caminho inválido');
+    return this.raw('GET', path);
+  }
+
   async pull(since: number, limit: number): Promise<PullResponse> {
     return checkPull(await this.authed('GET', `/api/sync/pull?since=${since}&limit=${limit}`));
   }

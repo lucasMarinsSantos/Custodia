@@ -1,4 +1,4 @@
-// Classificação de campos de outros apps para o preenchimento automático
+// Classificação de campos de outros apps para o preenchimento automático (US-2.01 e US-2.02)
 //
 // O serviço de acessibilidade (Kotlin, `FieldClassifier.kt`) usa exatamente estas regras, na mesma ordem, para
 // reconhecer os campos da tela em foco. Esta é a versão de referência em TypeScript, testada no Jest
@@ -14,7 +14,7 @@
 import { FormItem } from '../types/models';
 import { stripAccents } from '../utils';
 
-/** Nomes padrão dos campos de formulário (os mesmos de `FormService.fieldsForAutofill`). */
+/** Nomes padrão dos campos de formulário (os mesmos de `FormService.fieldsForAutofill`, do grupo g1). */
 export type FormFieldKey =
   | 'cc-number'
   | 'cc-name'
@@ -166,7 +166,8 @@ export function formKindsOf(keys: (FieldKey | null)[]): ('card' | 'address' | 'i
 
 /**
  * Pares {campo, valor} de um item de formulário.
- * Segue os mesmos nomes de `FormService.fieldsForAutofill(item)`.
+ * Interface esperada de `FormService.fieldsForAutofill(item)` (grupo g1); esta implementação local segue os mesmos
+ * nomes e pode ser trocada pela do g1 no merge sem mudar o serviço nativo.
  */
 export function formFieldsFor(item: FormItem): AutofillFormField[] {
   const pairs: [FormFieldKey, string | undefined][] = [];

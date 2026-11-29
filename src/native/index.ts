@@ -31,6 +31,17 @@ export function __resetNativeMocks() {
 // ---------------------------------------------------------------------------
 // Segurança: Keystore, biometria, PBKDF2, SecureRandom
 // ---------------------------------------------------------------------------
+export interface BiometricCapabilities {
+  strong: boolean;
+  weak: boolean;
+  faceHardware: boolean;
+  fingerprintHardware: boolean;
+  irisHardware: boolean;
+  strongStatus: number;
+  weakStatus: number;
+  sdk: number;
+}
+
 export const Security = {
   /** Grava um valor cifrado com AES-256-GCM por uma chave do Android Keystore. */
   async secureSet(key: string, value: string): Promise<void> {
@@ -82,6 +93,17 @@ export const Security = {
   async biometricRemove(alias: string): Promise<void> {
     if (M.CustodiaSecurity) return M.CustodiaSecurity.biometricRemove(alias);
     memPrefs.delete('bio:' + alias);
+  },
+  /** O que o aparelho oferece de biometria: forte, fraca e o hardware de rosto/digital/íris (US-3.17). */
+  async biometricCapabilities(): Promise<BiometricCapabilities> {
+    if (M.CustodiaSecurity?.biometricCapabilities) return M.CustodiaSecurity.biometricCapabilities();
+    return { strong: false, weak: false, faceHardware: false, fingerprintHardware: false, irisHardware: false, strongStatus: -1, weakStatus: -1, sdk: 0 };
+  },
+  /** Confirma com biometria fraca (rosto sem classe forte); só diz se reconheceu (Modo B). */
+  async weakConfirm(title: string, subtitle: string): Promise<boolean> {
+    if (M.CustodiaSecurity?.weakConfirm) return M.CustodiaSecurity.weakConfirm(title, subtitle);
+    // Sem o módulo nativo (build antigo), nunca confirma: falhar fechado
+    return false;
   },
   async hasBiometricKey(alias: string): Promise<boolean> {
     if (M.CustodiaSecurity) return M.CustodiaSecurity.hasBiometricKey(alias);
@@ -146,6 +168,25 @@ export const System = {
   async saveFile(name: string, mime: string, base64: string): Promise<boolean> {
     if (M.CustodiaSystem) return external(() => M.CustodiaSystem.saveFile(name, mime, base64));
     return false;
+  },
+  /** Compartilha texto; com `packageName` abre direto o app (ex.: Signal). Lança { code: 'E_NOT_INSTALLED' }. */
+  async shareText(text: string, packageName: string | null, title: string): Promise<boolean> {
+    if (M.CustodiaSystem?.shareText) return M.CustodiaSystem.shareText(text, packageName, title);
+    return false;
+  },
+  /** Proteção de tela (G-04): FLAG_SECURE e miniatura dos recentes oculta. */
+  async setSecureScreen(enabled: boolean): Promise<boolean> {
+    if (M.CustodiaSystem?.setSecureScreen) return M.CustodiaSystem.setSecureScreen(enabled);
+    return false;
+  },
+  /** Ícone do launcher (US-3.18): 'Teal' (padrão), 'Night', 'Indigo' ou 'Rose'. */
+  async getLauncherIcon(): Promise<string> {
+    if (M.CustodiaSystem?.getLauncherIcon) return M.CustodiaSystem.getLauncherIcon();
+    return 'Teal';
+  },
+  async setLauncherIcon(icon: string): Promise<string> {
+    if (M.CustodiaSystem?.setLauncherIcon) return M.CustodiaSystem.setLauncherIcon(icon);
+    return icon;
   },
   /** Baixa um arquivo pequeno (logos/favicons dos serviços). */
   async download(url: string): Promise<{ base64: string; mime: string } | null> {

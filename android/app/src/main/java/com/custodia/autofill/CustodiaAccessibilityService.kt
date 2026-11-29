@@ -19,7 +19,7 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * Serviço de preenchimento automático do Custódia.
+ * Serviço de preenchimento automático do Custódia (US-2.01 e US-2.02).
  *
  * Fluxo:
  *  1. Lê a tela em foco (pacote do app e, nos navegadores conhecidos, a URL da barra de endereço) e reconhece campos

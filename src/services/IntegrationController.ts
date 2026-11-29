@@ -1,4 +1,4 @@
-// Ciclo de vida das integrações com outros apps
+// Ciclo de vida das integrações com outros apps (US-2.01, US-2.20, US-2.23)
 //  • Desbloqueio: envia o índice de sugestões ao serviço de acessibilidade, abre a ponte da extensão (se ligada),
 //    busca o pedido de preenchimento pendente e as trocas de senha percebidas.
 //  • Bloqueio: apaga o índice e os pedidos, fecha a ponte e nega as confirmações abertas.
@@ -79,7 +79,8 @@ export const IntegrationController = {
   async onUnlocked() {
     await AutofillService.syncIndex().catch(warn('índice'));
     await syncBridge();
-    // Preencher um pedido pendente e aplicar trocas de senha gravam no banco: espera a verificação de integridade
+    // Preencher um pedido pendente e aplicar trocas de senha gravam no banco: esperar a verificação de
+    // integridade do desbloqueio, senão o digest muda no meio dela e o app acusa uma adulteração que não houve
     await afterIntegrityCheck();
     await AutofillService.checkPendingRequest().catch(warn(REQUEST));
     await AutofillService.processPasswordChanges().catch(warn(PW_CHANGE));

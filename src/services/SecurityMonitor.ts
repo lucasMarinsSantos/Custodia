@@ -1,6 +1,6 @@
-// Monitor de segurança: liga os serviços de segurança ao ciclo de vida do cofre
-//  • Histórico de acessos e notificações do sistema
-//  • Vazamentos: verificação automática ao salvar/alterar uma senha e periódica (a cada 7 dias),
+// Monitor de segurança: liga os serviços da Sprint 2 ao ciclo de vida do cofre
+//  • Histórico de acessos (US-2.10) e notificações do sistema (US-2.10)
+//  • Vazamentos (US-2.08): verificação automática ao salvar/alterar uma senha e periódica (a cada 7 dias),
 //    quando "breachAutoCheck" está ligado. Sem rede, a verificação é adiada sem incomodar o usuário.
 //    A periódica roda no desbloqueio e quando o app volta ao primeiro plano (timers de JS não rodam em segundo
 //    plano no Android, e um intervalo longo só manteria um timer pendurado).
@@ -9,6 +9,17 @@
 import { AppState } from 'react-native';
 import { vaultDb } from '../db/Database';
 import { AccessLogService } from './AccessLogService';
+import { AuditKind, AuditService } from './AuditService';
+import { KeyPairService } from './KeyPairService';
+import { EmergencyService } from './EmergencyService';
+import { PublicDataService } from './PublicDataService';
+import { RotationService } from './RotationService';
+import { ReportService } from './ReportService';
+import { LocationLockService } from './LocationLockService';
+import { ScreenProtection } from './ScreenProtection';
+import { BackupService } from './BackupService';
+import { Notifications } from '../native/notifications';
+import { AutofillService, PASSWORD_CHANGE_EVENT } from './AutofillService';
 import { BreachOfflineError, BreachService } from './BreachService';
 import { bus, Events } from './events';
 import { NotificationService } from './NotificationService';
@@ -47,8 +58,31 @@ export const SecurityMonitor = {
     if (initialized) return;
     initialized = true;
     // A ordem importa: o histórico grava a tentativa antes de a notificação contar as falhas
+    AuditService.init();
     AccessLogService.init();
+    LocationLockService.init();
+    ScreenProtection.init();
     NotificationService.init();
+
+    // Auditoria (US-3.16): escritas nas coleções do usuário e ações pedidas pelos serviços (exportar, importar...)
+    vaultDb.onWrite(e => {
+      if (['credentials', 'notes', 'forms', 'folders', 'sshKeys'].includes(e.collection)) {
+        AuditService.record(e.deleted ? 'credential.delete' : 'credential.update', `${e.collection} ${e.id}`).catch(() => {});
+      }
+    });
+    // Rotação assistida (US-3.05): o aviso de troca de senha do preenchimento automático confirma a pendente
+    bus.on(PASSWORD_CHANGE_EVENT, () => {
+      AutofillService.passwordChangeSuggestions()
+        .then(async list => {
+          for (const sug of list) {
+            if (sug.type === 'update' && sug.url && (await RotationService.confirmByDomain(sug.url, sug.credentialId))) bus.emit(Events.DATA_CHANGED);
+          }
+        })
+        .catch(() => {});
+    });
+    bus.on(Events.AUDIT, (p: { kind: AuditKind; detail?: string }) => {
+      AuditService.record(p.kind, p.detail ?? '').catch(() => {});
+    });
 
     vaultDb.onWrite(e => {
       if (e.collection !== 'credentials') return;
@@ -73,6 +107,7 @@ export const SecurityMonitor = {
     bus.on(Events.LOCKED, () => {
       clearTimers();
       BreachService.clearMemory();
+      KeyPairService.clear();
     });
   },
 
@@ -81,6 +116,21 @@ export const SecurityMonitor = {
     // As verificações gravam alertas no banco: só depois da verificação de integridade do desbloqueio
     await afterIntegrityCheck();
     if (!Vault.isUnlocked) return;
+    AuditService.record('vault.unlock', Vault.currentProfile?.name ?? '').catch(() => {});
+    // Acesso de emergência (US-3.12): pedidos em aberto viram alerta; o pacote é refeito se o cofre mudou
+    setTimeout(() => {
+      if (!Vault.isUnlocked) return;
+      EmergencyService.checkRequests().catch(() => {});
+      EmergencyService.publish(false, Vault.currentProfile?.name ?? '').catch(() => {});
+      // Lembretes com o app fechado (M-03): reagendados a cada desbloqueio
+      SecurityMonitor.scheduleReminders().catch(() => {});
+      // Retrato semanal dos relatórios (US-3.07)
+      ReportService.recordWeekly().catch(() => {});
+      // Bases públicas (G-02, G-07): aplica o que já foi baixado e atualiza uma vez por semana
+      PublicDataService.loadCached()
+        .then(() => PublicDataService.update())
+        .catch(() => PublicDataService.checkPolicies().catch(() => {}));
+    }, PERIODIC_DELAY_MS);
     if (Vault.settings.securityNotifications && !(await vaultDb.getKv(KV_NOTIF_ASKED))) {
       await vaultDb.setKv(KV_NOTIF_ASKED, new Date().toISOString());
       await NotificationService.ensurePermission();
@@ -90,6 +140,13 @@ export const SecurityMonitor = {
       periodicTimer = null;
       this.runPeriodic().catch(logDeferred);
     }, PERIODIC_DELAY_MS);
+  },
+
+  /** M-03: backup atrasado (1 dia depois do previsto) e vazamentos sem conferir há 8 dias. */
+  async scheduleReminders(): Promise<void> {
+    const st = await BackupService.status();
+    await Notifications.scheduleReminder('backup', st.autoBackup && st.nextAt ? Date.parse(st.nextAt) + 24 * 3600 * 1000 : 0);
+    await Notifications.scheduleReminder('breach', Vault.settings.breachAutoCheck ? Date.now() + 8 * 24 * 3600 * 1000 : 0);
   },
 
   /** Verifica as credenciais salvas/alteradas desde a última rodada (só consulta se a senha mudou). */

@@ -15,6 +15,7 @@ import SetupScreen from '../screens/auth/SetupScreen';
 import LoginScreen from '../screens/auth/LoginScreen';
 import RecoveryScreen from '../screens/auth/RecoveryScreen';
 import RecoverySetupScreen from '../screens/auth/RecoverySetupScreen';
+import RestoreBackupScreen from '../screens/auth/RestoreBackupScreen';
 
 import VaultScreen from '../screens/vault/VaultScreen';
 import CredentialDetailScreen from '../screens/vault/CredentialDetailScreen';
@@ -39,7 +40,7 @@ import AboutScreen from '../screens/settings/AboutScreen';
 import SyncScreen from '../screens/settings/SyncScreen';
 import PasswordAgeSettingsScreen from '../screens/settings/PasswordAgeSettingsScreen';
 
-// notas seguras e formulários
+// US-2.07 notas seguras e US-2.02 formulários
 import NotesScreen from '../screens/notes/NotesScreen';
 import NoteDetailScreen from '../screens/notes/NoteDetailScreen';
 import NoteEditScreen from '../screens/notes/NoteEditScreen';
@@ -47,7 +48,7 @@ import FormsScreen from '../screens/forms/FormsScreen';
 import FormEditScreen from '../screens/forms/FormEditScreen';
 import ImportExportScreen from '../screens/settings/ImportExportScreen';
 import BackupScreen from '../screens/settings/BackupScreen';
-// Integrações: preenchimento automático, extensão de navegador
+// Integrações (g5): preenchimento automático, extensão de navegador
 import AutofillScreen from '../screens/settings/AutofillScreen';
 import BrowserExtensionScreen from '../screens/settings/BrowserExtensionScreen';
 import AutofillRequestScreen from '../screens/autofill/AutofillRequestScreen';
@@ -56,6 +57,19 @@ import { navigationRef } from './navigationRef';
 import TwoFactorScreen from '../screens/settings/TwoFactorScreen';
 import ProfilesScreen from '../screens/settings/ProfilesScreen';
 import FolderRulesScreen from '../screens/vault/FolderRulesScreen';
+// Sprint 3 (F-08)
+import AuthenticatorScreen from '../screens/authenticator/AuthenticatorScreen';
+import AuditScreen from '../screens/security/AuditScreen';
+import ShareScreen from '../screens/share/ShareScreen';
+import ReceiveScreen from '../screens/share/ReceiveScreen';
+import ProximityScreen from '../screens/share/ProximityScreen';
+import EmergencyScreen from '../screens/share/EmergencyScreen';
+import SshKeysScreen from '../screens/ssh/SshKeysScreen';
+import ServiceAccountsScreen from '../screens/settings/ServiceAccountsScreen';
+import ReportsScreen from '../screens/security/ReportsScreen';
+import LocationLockScreen from '../screens/settings/LocationLockScreen';
+import NewsScreen from '../screens/security/NewsScreen';
+import AppearanceScreen from '../screens/settings/AppearanceScreen';
 
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -136,7 +150,7 @@ const MAIN_SCREENS: Record<string, React.ComponentType<any>> = {
   Forms: FormsScreen,
   FormEdit: FormEditScreen,
   PasswordAgeSettings: PasswordAgeSettingsScreen,
-  // segurança
+  // Sprint 2 (g2): segurança
   Alerts: AlertsScreen,
   AccessLog: AccessLogScreen,
   BreachReport: BreachReportScreen,
@@ -149,6 +163,19 @@ const MAIN_SCREENS: Record<string, React.ComponentType<any>> = {
   TwoFactor: TwoFactorScreen,
   Profiles: ProfilesScreen,
   FolderRules: FolderRulesScreen,
+  // Sprint 3
+  Authenticator: AuthenticatorScreen,
+  Audit: AuditScreen,
+  Share: ShareScreen,
+  Receive: ReceiveScreen,
+  Proximity: ProximityScreen,
+  Emergency: EmergencyScreen,
+  SshKeys: SshKeysScreen,
+  ServiceAccounts: ServiceAccountsScreen,
+  Reports: ReportsScreen,
+  LocationLock: LocationLockScreen,
+  News: NewsScreen,
+  Appearance: AppearanceScreen,
 };
 
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: Colors.background, primary: Colors.primary } };
@@ -186,6 +213,7 @@ export default function AppNavigator() {
           <>
             <Stack.Screen name="Welcome" component={WelcomeScreen} />
             <Stack.Screen name="Setup" component={SetupScreen} />
+            <Stack.Screen name="RestoreBackup" component={RestoreBackupScreen} />
           </>
         ) : (
           <>

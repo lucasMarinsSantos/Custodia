@@ -1,4 +1,4 @@
-// Leitura e escrita de CSV (RFC 4180) para a importação e a exportação
+// Leitura e escrita de CSV (RFC 4180) para a importação e a exportação (US-2.03, US-2.21)
 //  • Campos entre aspas com vírgulas, ponto e vírgula, quebras de linha e aspas duplicadas ("")
 //  • BOM UTF-8 no início, finais de linha CRLF, LF ou CR
 //  • Separador detectado automaticamente: vírgula, ponto e vírgula (Excel em pt-BR) ou tabulação

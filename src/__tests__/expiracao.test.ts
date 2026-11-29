@@ -1,4 +1,4 @@
-// (validade e contador de uso), (sugestão de troca por idade) e (últimas 10 senhas)
+// US-2.14 (validade e contador de uso), US-2.12 (sugestão de troca por idade) e US-2.18 (últimas 10 senhas)
 import { Vault } from '../services/VaultService';
 import { MAX_PASSWORD_HISTORY, Repo, newCredential, newFolder, pushPasswordHistory } from '../services/Repository';
 import { ExpiryService, DEFAULT_MAX_AGE_DAYS } from '../services/ExpiryService';
@@ -27,10 +27,10 @@ async function clearAll() {
   await vaultDb.setKv('expiry:alerted', '{}');
 }
 
-describe('BDD Expiração de credenciais', () => {
+describe('BDD Expiração de credenciais (US-2.14)', () => {
   beforeEach(clearAll);
 
-  it('Cenário: Definir validade de senha, salva e mostra o tempo restante', async () => {
+  it('Cenário: Definir validade de senha — salva e mostra o tempo restante', async () => {
     const c = await Repo.saveCredential(newCredential({ title: 'Banco', password: 'Senha#Forte2026', expiresAt: ExpiryService.addDays(90) }));
     const read = (await Repo.credential(c.id))!;
     expect(read.expiresAt).toBe(ExpiryService.addDays(90));
@@ -42,7 +42,7 @@ describe('BDD Expiração de credenciais', () => {
     expect(ExpiryService.expiryLabel({ expiresAt: null })).toBe('Sem data de validade');
   });
 
-  it('Cenário: Credencial expirada, fica inativa ao abrir o app e gera um alerta (sem repetir)', async () => {
+  it('Cenário: Credencial expirada — fica inativa ao abrir o app e gera um alerta (sem repetir)', async () => {
     const c = await Repo.saveCredential(newCredential({ title: 'Portal antigo', password: 'Senha#Forte2026', expiresAt: ExpiryService.addDays(-2) }));
     expect(ExpiryService.expiryLabel(c)).toBe('Venceu há 2 dias');
     const r1 = await ExpiryService.sweep();
@@ -167,7 +167,7 @@ describe('BDD Expiração de credenciais', () => {
   });
 });
 
-describe('Contador de uso', () => {
+describe('Contador de uso (US-2.14)', () => {
   beforeEach(clearAll);
 
   it('"Vezes utilizada" conta as cópias; abrir o detalhe não muda o "Último uso"', async () => {
@@ -184,7 +184,7 @@ describe('Contador de uso', () => {
   });
 });
 
-describe('BDD Sugestão de troca por idade', () => {
+describe('BDD Sugestão de troca por idade (US-2.12)', () => {
   beforeEach(clearAll);
 
   const old = (title: string, age: number, extra: Partial<Credential> = {}) =>
@@ -240,7 +240,7 @@ describe('BDD Sugestão de troca por idade', () => {
   });
 });
 
-describe('Últimas 10 senhas', () => {
+describe('Últimas 10 senhas (US-2.18)', () => {
   beforeEach(clearAll);
 
   it('empilha a anterior a cada troca, no máximo 10, a mais recente primeiro e sem a atual', async () => {

@@ -1,4 +1,4 @@
-// Notas seguras (com anexos) e Formulários (cartões, endereços e identidades), parte de cadastro.
+// US-2.07 Notas seguras (com anexos) e US-2.02 Formulários (cartões, endereços e identidades), parte de cadastro.
 import { Vault } from '../services/VaultService';
 import { NOTE_LIMITS, NoteService, base64Size, headBytes, newNote, resolveMime, safeFileName, sniffMime } from '../services/NoteService';
 import {
@@ -46,10 +46,10 @@ const identity = (patch: Partial<Identity> = {}): Identity => ({ ...(newFormItem
 // =============================================================================
 // Notas seguras
 // =============================================================================
-describe('BDD Notas seguras', () => {
+describe('BDD Notas seguras (US-2.07)', () => {
   beforeEach(() => vaultDb.clearCollection('notes'));
 
-  it('Cenário: Criar nota segura, a nota fica armazenada de forma criptografada', async () => {
+  it('Cenário: Criar nota segura — a nota fica armazenada de forma criptografada', async () => {
     const note = await NoteService.save(newNote({ title: 'Chave de recuperação - Carteira', content: 'abandon ability able about above absent', category: 'recovery_key' }));
     expect((await NoteService.get(note.id))!.content).toContain('abandon ability');
     // Fica no banco do cofre (SQLCipher, chave = DEK); com outra chave o arquivo não abre
@@ -60,7 +60,7 @@ describe('BDD Notas seguras', () => {
     await expect(open({ name: VaultDatabase.fileName(profileId), encryptionKey: 'chave-errada' }).execute('SELECT 1')).rejects.toThrow('file is not a database');
   });
 
-  it('Cenário: Edição de nota existente, as alterações são salvas com sucesso', async () => {
+  it('Cenário: Edição de nota existente — as alterações são salvas com sucesso', async () => {
     const note = await NoteService.save(newNote({ title: 'Wi-Fi Casa', content: 'Rede: Casa', category: 'wifi' }));
     const edited = await NoteService.save({ ...note, content: `${note.content}\nSenha: banana-azul-42` });
     const read = (await NoteService.get(note.id))!;
@@ -112,7 +112,7 @@ describe('BDD Notas seguras', () => {
   });
 });
 
-describe('Anexos das notas', () => {
+describe('Anexos das notas (US-2.07)', () => {
   it('limite por anexo, quantidade e total', () => {
     // base64 com `bytes` bytes (múltiplo de 3 → sem "=")
     const ofSize = (bytes: number) => 'A'.repeat(Math.ceil(bytes / 3) * 4);
@@ -185,7 +185,7 @@ describe('Anexos das notas', () => {
 // =============================================================================
 // Formulários
 // =============================================================================
-describe('Cartões', () => {
+describe('Cartões (US-2.02)', () => {
   beforeEach(() => vaultDb.clearCollection('forms'));
 
   it('Luhn e bandeira (Visa, Mastercard 2-série, Amex, Elo, Hipercard, Diners)', () => {
@@ -231,7 +231,7 @@ describe('Cartões', () => {
   });
 });
 
-describe('Endereços (telas 09/10)', () => {
+describe('Endereços (US-2.02, telas 09/10)', () => {
   beforeEach(() => vaultDb.clearCollection('forms'));
 
   it('CEP com 8 dígitos e estado válido; só um endereço principal', async () => {
@@ -290,7 +290,7 @@ describe('Endereços (telas 09/10)', () => {
   });
 });
 
-describe('Identidades', () => {
+describe('Identidades (US-2.02)', () => {
   beforeEach(() => vaultDb.clearCollection('forms'));
 
   it('CPF com dígito verificador, e-mail, telefone e data de nascimento', async () => {

@@ -34,7 +34,7 @@ bus.on(Events.LOCKED, () => {
 export const ClipboardService = {
   /**
    * Copia o texto. Conteúdo sensível (senhas) é limpo automaticamente.
-   * `seconds`: tempo de limpeza da regra da pasta; sem ele vale o dos Ajustes.
+   * `seconds`: tempo de limpeza da regra da pasta (US-2.24); sem ele vale o dos Ajustes.
    */
   async copy(text: string, label: string, sensitive = true, seconds?: number) {
     await System.setClipboard(text, sensitive);

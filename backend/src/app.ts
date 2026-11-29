@@ -1,4 +1,4 @@
-// Custódia: servidor de sincronização zero-knowledge.
+// Custódia: servidor de sincronização zero-knowledge (US-2.06).
 // createApp monta o Express sem abrir porta (os testes usam supertest; server.ts sobe o servidor).
 import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
@@ -7,9 +7,14 @@ import type { Config } from './config';
 import type { DB } from './db';
 import { authRouter, requireAuth } from './routes/auth';
 import { devicesRouter } from './routes/devices';
+import { keysRouter } from './routes/keys';
+import { sharesRouter } from './routes/shares';
+import { emergencyRouter } from './routes/emergency';
+import { generatorRouter } from './routes/generator';
+import { publicDataRouter } from './routes/publicData';
 import { syncRouter } from './routes/sync';
 
-export const VERSION = '2.0.0';
+export const VERSION = '3.0.0';
 
 export function createApp(config: Config, db: DB) {
   const app = express();
@@ -46,6 +51,13 @@ export function createApp(config: Config, db: DB) {
   const auth = requireAuth(config, db);
   app.use('/api/auth', smallBody, authRouter(config, db));
   app.use('/api/devices', smallBody, auth, devicesRouter(db));
+  app.use('/api/keys', smallBody, auth, keysRouter(db));
+  // Corpo de até 768 KB: blocos cifrados de compartilhamento e emergência (máx. 512 KB em base64)
+  const mediumBody = express.json({ limit: '768kb' });
+  app.use('/api/shares', auth, mediumBody, sharesRouter(config, db));
+  app.use('/api/emergency', auth, mediumBody, emergencyRouter(config, db));
+  app.use('/api/generator', smallBody, auth, generatorRouter());
+  app.use('/api/public', publicDataRouter());
   // A autenticação vem antes da leitura do corpo grande: sem token, o servidor nem lê os megabytes.
   app.use('/api/sync', auth);
   app.use('/api/sync/push', pushBody);

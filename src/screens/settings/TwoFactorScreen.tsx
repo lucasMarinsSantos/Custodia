@@ -1,8 +1,9 @@
-// Verificação em duas etapas: ativação com QR Code, códigos de reserva e desativação
+// Verificação em duas etapas (US-2.16): ativação com QR Code, códigos de reserva e desativação
 // Ativar: segredo novo de 160 bits → QR Code otpauth:// (ou a chave em texto) → código do app autenticador +
 // senha mestra → códigos de reserva (mostrados uma única vez). Desativar ou gerar novos códigos pede senha + código.
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { SecurityKeysCard } from '../../components/SecurityKeysCard';
 import { Banner, Button, Card, Input, ListCard, Row, Screen, Section, Sheet, ToggleRow } from '../../components/ui';
 import { MasterPasswordInput } from '../../components/MasterPasswordInput';
 import { QrCode } from '../../components/QrCode';
@@ -171,6 +172,7 @@ export default function TwoFactorScreen({ navigation }: any) {
           <Row icon="list" title="Gerar novos códigos de reserva" subtitle={`${status.backupCodesLeft} de ${BACKUP_CODE_COUNT} ainda disponíveis`} onPress={() => setSheet('regen')} />
           <Row icon="x-circle" title="Desativar verificação em duas etapas" danger onPress={() => setSheet('disable')} last />
         </ListCard>
+        <SecurityKeysCard />
       </>
     );
   }

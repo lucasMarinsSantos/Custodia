@@ -1,4 +1,4 @@
-// conectar o app à extensão do navegador.
+// US-2.23: conectar o app à extensão do navegador.
 // O lado da extensão é o código real de `browser-extension/protocol.js` (Web Crypto do Node); o lado do app é o
 // BrowserBridgeService com o banco em memória. O HTTP do Kotlin é simulado pelos eventos `http` e pelas respostas
 // guardadas no fallback em memória do módulo nativo.

@@ -1,4 +1,4 @@
-// Ponte JS para os módulos nativos de integração
+// Ponte JS para os módulos nativos de integração (Sprint 2, grupo g5)
 //  • CustodiaAutofill: serviço de acessibilidade (preenchimento em outros apps e navegadores)
 //  • CustodiaDrag:     arrastar usuário/senha para outro app em tela dividida
 //  • CustodiaBrowser:  ponte local cifrada com a extensão de navegador

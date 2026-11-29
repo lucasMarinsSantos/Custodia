@@ -1,4 +1,4 @@
-// Verificação de site: anti-phishing + certificado SSL/TLS
+// Verificação de site (US-2.09): anti-phishing + certificado SSL/TLS
 //  1. Valida o endereço digitado/colado: só http(s), host público e sintaticamente válido, sem porta estranha.
 //  2. Analisa o domínio sem rede (DomainService.analyzeDomain): parecido com um conhecido, punycode, IP, "@"...
 //  3. Se o host é público, pede ao nativo (NetModule.kt) a checagem TLS: certificado, emissor, validade,

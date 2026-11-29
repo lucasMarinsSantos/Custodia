@@ -1,6 +1,6 @@
 /* eslint-disable no-bitwise -- Reed-Solomon em GF(256) e códigos BCH dependem de operações de bits */
 // Gerador de QR Code em TypeScript puro (ISO/IEC 18004), usado para mostrar a URI otpauth:// da verificação em
-// duas etapas. Não há biblioteca de QR instalada; o algoritmo segue o do `qrcode-generator` (MIT),
+// duas etapas (US-2.16). Não há biblioteca de QR instalada; o algoritmo segue o do `qrcode-generator` (MIT),
 // limitado ao que o app precisa:
 //  • modo byte (UTF-8), nível de correção M (recupera ~15% dos módulos);
 //  • versões 1 a 10 (até 213 bytes), escolhidas automaticamente pelo tamanho do texto;

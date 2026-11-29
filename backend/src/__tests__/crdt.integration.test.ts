@@ -1,4 +1,4 @@
-// Teste de integração do CRDT com o servidor real.
+// Teste de integração do CRDT com o servidor real (DoD da Sprint 2, US-2.06).
 //
 // Sobe o servidor HTTP numa porta efêmera e simula dois ou três aparelhos que usam o MESMO CRDT do app
 // (src/services/sync/crdt.ts: LWW-Map por campo com HLC e lápides) e o mesmo formato de bloco cifrado
@@ -311,7 +311,7 @@ describe('CRDT + servidor: aparelhos concorrentes sem perda de dados', () => {
   it('o epoch da conta vem no pull (o app reenvia tudo se ele mudar)', async () => {
     const [a] = await connect(['a']);
     const r = await fetch(`${base}/api/sync/pull?since=0`, { headers: { Authorization: `Bearer ${a.token}` } });
-    const body = await r.json();
+    const body = (await r.json()) as { epoch: string };
     expect(body.epoch).toMatch(/^[0-9a-f]{32}$/);
   });
 });

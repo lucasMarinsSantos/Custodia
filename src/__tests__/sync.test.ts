@@ -1,5 +1,5 @@
-// sincronização entre aparelhos com CRDT (LWW-Map por campo + HLC + lápides), cifrada de ponta a ponta.
-// Teste de integração do CRDT: dois ou três aparelhos, cada um com o seu banco, editam offline e
+// US-2.06: sincronização entre aparelhos com CRDT (LWW-Map por campo + HLC + lápides), cifrada de ponta a ponta.
+// Teste de integração do CRDT (DoD da sprint): dois ou três aparelhos, cada um com o seu banco, editam offline e
 // sincronizam em ordens diferentes por um servidor em memória que segue o mesmo contrato do backend (push com
 // baseSeq e conflito, pull incremental por `since`). Confirma que nada se perde e que todos convergem.
 import { VaultDatabase, Collection } from '../db/Database';
@@ -276,7 +276,7 @@ describe('CRDT: relógio lógico híbrido e fusão', () => {
 // Integração: aparelhos + motor + servidor
 // ---------------------------------------------------------------------------
 describe('Funcionalidade: Sincronização entre dispositivos', () => {
-  it('Cenário: Sincronização bem-sucedida após edição, a senha adicionada no celular aparece no tablet', async () => {
+  it('Cenário: Sincronização bem-sucedida após edição — a senha adicionada no celular aparece no tablet', async () => {
     const server = new MemoryServer();
     const key = generateSyncKey();
     const celular = await device(server, key, 'celular');
@@ -302,7 +302,7 @@ describe('Funcionalidade: Sincronização entre dispositivos', () => {
     expect(await tablet.engine.pending()).toEqual([]);
   });
 
-  it('Cenário: Conflito de sincronização (offline), mantém a versão salva mais recentemente e move a anterior para o histórico', async () => {
+  it('Cenário: Conflito de sincronização (offline) — mantém a versão salva mais recentemente e move a anterior para o histórico', async () => {
     for (const order of [['celular', 'tablet'], ['tablet', 'celular']]) {
       const server = new MemoryServer();
       const key = generateSyncKey();

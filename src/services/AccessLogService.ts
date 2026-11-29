@@ -1,4 +1,4 @@
-// Histórico de acessos e alerta de login falho
+// Histórico de acessos e alerta de login falho (US-2.10)
 //
 // Cada tentativa de desbloqueio (senha, biometria, recuperação e 2FA) chega pelo evento AUTH_ATTEMPT.
 //  • Cofre fechado: a tentativa vai para uma fila nas preferências cifradas pelo Keystore
@@ -7,7 +7,8 @@
 //    (ACCESS_LOG_RETENTION_DAYS, nunca menos de 30 dias) é apagado e, se houve falhas, o dono vê "N tentativas de
 //    acesso falharam desde o último acesso" e um alerta "Tentativa de acesso falha em <data e hora>".
 //  • Cofre aberto (reautenticação, troca de senha): a falha vai direto para o banco e gera o mesmo alerta.
-// O "local" de cada tentativa é o modelo do aparelho e o tipo de rede (sem GPS e sem IP).
+// O "local" de cada tentativa é o modelo do aparelho e a rede; com a permissão de localização já concedida,
+// também o nome do Wi-Fi e a posição aproximada (~1 km). Nada disso vai para sync ou servidor.
 
 import { Platform } from 'react-native';
 import { vaultDb } from '../db/Database';
@@ -69,7 +70,14 @@ function networkLabel(type: string): string {
   return labels[type] || '';
 }
 
-/** "Samsung SM-G991B • Wi-Fi": modelo do aparelho e rede, sem localização. */
+/** Coordenada arredondada para 2 casas (cerca de 1 km): local aproximado, nunca a posição exata (G-03). */
+export const roundCoord = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * "Samsung SM-G991B • Wi-Fi Casa • perto de -23.55, -46.63": modelo, rede e, SÓ se a permissão de localização já
+ * foi dada (pela tela do bloqueio por local), o nome do Wi-Fi e a posição aproximada (RF 28, G-03).
+ * Nunca pede permissão aqui (o login falho acontece na tela de bloqueio). O texto fica no histórico cifrado.
+ */
 export async function deviceLabel(): Promise<string> {
   const c: any = (Platform as any).constants || {};
   const model = [c.Brand || c.Manufacturer, c.Model].filter(Boolean).join(' ').trim() || 'Este aparelho';
@@ -77,13 +85,22 @@ export async function deviceLabel(): Promise<string> {
   const timeout = new Promise<null>(r => {
     timer = setTimeout(() => r(null), 1500);
   });
-  const net = await Promise.race([Net.networkInfo().catch(() => null), timeout]);
+  const [net, ctx] = await Promise.race([
+    Promise.all([Net.networkInfo().catch(() => null), Net.contextInfo().catch(() => null)]),
+    timeout.then(() => [null, null] as const),
+  ]);
   clearTimeout(timer);
+  const parts = [model];
   const label = net ? networkLabel(net.type) : '';
-  return (label ? `${model} • ${label}` : model).slice(0, 80);
+  if (label) parts.push(ctx?.ssid ? `${label} ${ctx.ssid.slice(0, 32)}` : label);
+  if (ctx?.locationPermission && typeof ctx.lat === 'number' && typeof ctx.lon === 'number') parts.push(`perto de ${roundCoord(ctx.lat).toFixed(2)}, ${roundCoord(ctx.lon).toFixed(2)}`);
+  return parts.join(' • ').slice(0, 120);
 }
 
-/** Converte o evento numa entrada válida (o evento pode vir de outros módulos: nada é confiado às cegas). */
+/** Texto para o histórico quando não há local aproximado (a tela explica como ligar). */
+export const MSG_NO_LOCATION = 'Local aproximado indisponível: permita a localização em Ajustes → Bloqueio por local.';
+
+/** Converte o evento numa entrada válida (o evento pode vir de outros grupos/módulos: nada é confiado às cegas). */
 export function toEntry(ev: AuthAttemptEvent, device: string): AccessLogEntry | null {
   if (!ev || !METHODS.includes(ev.method)) return null;
   const at = Number.isNaN(Date.parse(ev.at)) ? new Date().toISOString() : new Date(ev.at).toISOString();

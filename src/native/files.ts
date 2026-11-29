@@ -1,7 +1,7 @@
 // Ponte JS do módulo nativo CustodiaFiles (FilesModule.kt): escolher qualquer tipo de arquivo para anexar às
-// notas seguras. O nativo só lê conteúdo entregue por um provedor (content://) e para de ler ao passar
+// notas seguras (US-2.07). O nativo só lê conteúdo entregue por um provedor (content://) e para de ler ao passar
 // do limite pedido, então um arquivo gigante não chega a ocupar a memória do app.
-// Também faz a exclusão segura dos arquivos temporários do app: sobrescreve com bytes aleatórios do
+// Também faz a exclusão segura dos arquivos temporários do app (US-2.11): sobrescreve com bytes aleatórios do
 // mesmo tamanho antes de apagar, só dentro das pastas privadas do app.
 // No Jest (sem o módulo nativo) existe uma fila simulada, controlada por `__queueMockFile`, e um "disco" em memória
 // para os temporários (`__mockTempFiles`).
@@ -20,7 +20,7 @@ export function __queueMockFile(file: PickedFile | Error | null) {
 
 /** Apenas para testes: temporários simulados (caminho → conteúdo). */
 export const __mockTempFiles = new Map<string, string>();
-const MOCK_TEMP_DIR = '/data/user/0/com.custodia.sprint2/cache/custodia-tmp';
+const MOCK_TEMP_DIR = '/data/user/0/com.custodia.sprint3/cache/custodia-tmp';
 
 export function __resetMockFiles() {
   mockQueue = [];

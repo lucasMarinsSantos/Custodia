@@ -4,7 +4,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import java.text.Normalizer
 
 /**
- * Classificação dos campos da tela em foco e plano de preenchimento.
+ * Classificação dos campos da tela em foco e plano de preenchimento (US-2.01 e US-2.02).
  *
  * Porta fiel de `src/services/AutofillFieldService.ts`, que é a versão de referência testada no Jest
  * (`integracao-autofill.test.ts`, com uma árvore de nós simulada). Mantenha as duas na mesma ordem de regras.

@@ -1,4 +1,4 @@
-// Telas da conta: 2FA (ativação com QR Code), perfis, regras da pasta e a etapa do código no login.
+// Telas da Sprint 2 do grupo conta: 2FA (ativação com QR Code), perfis, regras da pasta e a etapa do código no login.
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
@@ -72,7 +72,7 @@ const type = async (r: ReactTestRenderer.ReactTestRenderer, label: string, value
   await act(async () => (n.props.onChangeText || n.props.onChange)(value));
 };
 
-describe('Telas de conta', () => {
+describe('Telas de conta (US-2.16, US-2.24, US-2.25)', () => {
   beforeAll(async () => {
     await Vault.createVault({ name: 'Pessoal', masterPassword: MASTER });
   });

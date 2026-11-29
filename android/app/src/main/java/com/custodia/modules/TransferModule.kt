@@ -14,7 +14,7 @@ import com.facebook.react.bridge.ReadableArray
 import java.io.ByteArrayOutputStream
 
 /**
- * Seletor de documentos para importar senhas e restaurar backups.
+ * Seletor de documentos para importar senhas e restaurar backups (US-2.03 / US-2.05).
  * Usa o Storage Access Framework (ACTION_OPEN_DOCUMENT): o app não pede permissão de armazenamento e só
  * enxerga o arquivo que o usuário escolheu. Recusa origens que não sejam content:// e arquivos acima do limite.
  */

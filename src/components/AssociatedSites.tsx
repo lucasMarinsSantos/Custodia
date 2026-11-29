@@ -1,4 +1,4 @@
-// "Sites e apps associados": domínios extras (com "*.empresa.com" valendo para todos os subdomínios) e
+// "Sites e apps associados" (US-2.22): domínios extras (com "*.empresa.com" valendo para todos os subdomínios) e
 // pacotes Android em que a credencial pode ser preenchida. Editor (cadastro/edição) e lista (detalhe).
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';

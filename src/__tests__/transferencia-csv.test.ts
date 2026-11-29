@@ -1,4 +1,4 @@
-// parser CSV, detecção de formato dos gerenciadores e envelope cifrado (sem banco)
+// US-2.03 — parser CSV, detecção de formato dos gerenciadores e envelope cifrado (sem banco)
 import fs from 'fs';
 import path from 'path';
 import { CsvError, detectDelimiter, neutralizeFormula, parseCsv, restoreFormula, toCsv } from '../services/transfer/csv';

@@ -1,4 +1,4 @@
-// Arrastar o usuário ou a senha para outro app em tela dividida
+// Arrastar o usuário ou a senha para outro app em tela dividida (US-2.20)
 // Toque longo no campo do detalhe da credencial → `View.startDragAndDrop` com `DRAG_FLAG_GLOBAL`; a senha vai
 // marcada com `ClipDescription.EXTRA_IS_SENSITIVE` (o sistema não mostra prévia do conteúdo).
 // Regras: cofre aberto, app em multi-janela, pasta sem `blockAutofill` (arrastar é preencher outro app) e, se a

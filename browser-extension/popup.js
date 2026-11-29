@@ -1,4 +1,4 @@
-// Custódia Connect: popup: lista os logins do site atual (sem senhas) e pede a senha ao app só no clique,
+// Custódia Connect — popup: lista os logins do site atual (sem senhas) e pede a senha ao app só no clique,
 // com confirmação no celular.
 const api = CustodiaBridge.api;
 const $ = id => document.getElementById(id);

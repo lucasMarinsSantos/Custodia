@@ -1,6 +1,6 @@
-// Conta: 2FA no desbloqueio, troca da DEK na recuperação,
-// regras de segurança por pasta e perfis, com o banco em memória (jest/opSqliteMock.js).
-import { Vault, BACKUP_CODE_COUNT, MAX_FAILURES, normalizePhrase, normalizeRecoveryCode, _test } from '../services/VaultService';
+// Sprint 2, grupo conta: 2FA no desbloqueio (US-2.16), troca da DEK na recuperação (US-2.17),
+// regras de segurança por pasta (US-2.24) e perfis (US-2.25), com o banco em memória (jest/opSqliteMock.js).
+import { Vault, MSG_SERVER_CLEANUP, BACKUP_CODE_COUNT, MAX_FAILURES, normalizePhrase, normalizeRecoveryCode, _test } from '../services/VaultService';
 import { TotpService } from '../services/TotpService';
 import { Repo, newCredential, newFolder } from '../services/Repository';
 import { FolderRulesService } from '../services/FolderRulesService';
@@ -45,7 +45,7 @@ afterAll(async () => {
   await ClipboardService.clearNow();
 });
 
-describe(': verificação em duas etapas (TOTP) para abrir o cofre', () => {
+describe('US-2.16: verificação em duas etapas (TOTP) para abrir o cofre', () => {
   let pid = '';
 
   it('ativação: segredo de 160 bits em QR Code otpauth:// e em Base32, confirmado com código e senha', async () => {
@@ -173,7 +173,7 @@ describe(': verificação em duas etapas (TOTP) para abrir o cofre', () => {
   });
 });
 
-describe(': recuperar troca a DEK e recifra o banco', () => {
+describe('US-2.17: recuperar troca a DEK e recifra o banco', () => {
   let pid = '';
   let code = '';
   let phrase = '';
@@ -239,7 +239,7 @@ describe(': recuperar troca a DEK e recifra o banco', () => {
     expect(await opensWith(pid, dek)).toBe(true);
   });
 
-  it('cofre da versão 0.1 (sem ligações): troca a DEK, gera código novo e descarta perguntas antigas', async () => {
+  it('cofre da Sprint 1 (sem ligações): troca a DEK, gera código novo e descarta perguntas antigas', async () => {
     const dek = await Vault.verifyPassword(pid, MASTER);
     const keys = await keysOf(pid);
     const legacyCode = 'ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2-34567';
@@ -263,7 +263,7 @@ describe(': recuperar troca a DEK e recifra o banco', () => {
   });
 });
 
-describe(': regras de segurança por pasta', () => {
+describe('US-2.24: regras de segurança por pasta', () => {
   it('normaliza a entrada do editor, herda para subpastas e recusa senha abaixo da força mínima', async () => {
     expect(() => FolderRulesService.normalize({ maxAgeDays: '0' })).toThrow('entre 1 e 3650');
     expect(() => FolderRulesService.normalize({ clipboardSeconds: 9999 })).toThrow('entre 5 e 600');
@@ -305,7 +305,7 @@ describe(': regras de segurança por pasta', () => {
   });
 });
 
-describe(': perfis pessoal e profissional', () => {
+describe('US-2.25: perfis pessoal e profissional', () => {
   let personal = '';
   let work = '';
   const WORK_PW = 'Trabalho#Seguro2026';
@@ -349,7 +349,19 @@ describe(': perfis pessoal e profissional', () => {
 
   it('excluir exige a senha do perfil (e o 2FA dele) e apaga banco e chaves', async () => {
     await expect(Vault.deleteProfile(work, MASTER)).rejects.toThrow('Senha mestra incorreta');
+    // Servidor sem resposta: a exclusão para (o que o perfil publicou no servidor ainda pode ser revogado)...
+    let serverDown = true;
+    const released: string[] = [];
+    Vault.onBeforeProfileDelete(async id => {
+      if (serverDown) throw new Error('sem rede');
+      released.push(id);
+    });
+    await expect(Vault.deleteProfile(work, WORK_PW)).rejects.toThrow(MSG_SERVER_CLEANUP);
+    expect((await Vault.listProfiles()).map(p => p.id)).toContain(work);
+    // Com o servidor de volta, a limpeza roda antes de apagar (ou o usuário escolhe "excluir mesmo assim")
+    serverDown = false;
     await Vault.deleteProfile(work, WORK_PW);
+    expect(released).toEqual([work]);
     expect((await Vault.listProfiles()).map(p => p.id)).toEqual([personal]);
     expect(sqlite.__dbs.has(`custodia_${work}.sqlite`)).toBe(false);
     expect(await Security.secureKeys(`p:${work}:`)).toEqual([]);

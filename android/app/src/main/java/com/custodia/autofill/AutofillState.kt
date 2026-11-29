@@ -9,7 +9,7 @@ import java.security.SecureRandom
 
 /**
  * Estado compartilhado entre o app (JS, via [com.custodia.modules.AutofillModule]) e o serviço de acessibilidade
- *. Desenho de segurança:
+ * (US-2.01). Desenho de segurança:
  *  - o índice de sugestões tem só metadados (id, título, hosts, domínios associados e pacotes), nunca usuário ou
  *    senha, e existe só na memória, enquanto o cofre está aberto;
  *  - o pedido de preenchimento (pacote + URL da barra) não tem segredo e vale por 2 minutos;

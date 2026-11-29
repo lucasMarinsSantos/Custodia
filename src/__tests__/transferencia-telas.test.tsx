@@ -1,4 +1,4 @@
-// Telas de Ajustes › Importar e exportar e › Backup, e o OCR no cadastro
+// Telas de Ajustes › Importar e exportar e › Backup, e o OCR no cadastro (US-2.03, US-2.04, US-2.05, US-2.21)
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
@@ -40,7 +40,7 @@ afterEach(async () => {
 beforeAll(async () => {
   await Vault.createVault({ masterPassword: MASTER });
   await Repo.saveCredential(newCredential({ title: 'Nubank', username: 'lucas', password: 'Nu#Segura2026!', url: 'nubank.com.br' }));
-  // Campo de senha comum (o teclado virtual seguro tem teste próprio)
+  // Campo de senha comum (o teclado virtual seguro é testado na Sprint 1)
   await Vault.updateSettings({ secureKeyboard: false });
 });
 

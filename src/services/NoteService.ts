@@ -1,7 +1,7 @@
-// Notas seguras
+// Notas seguras (US-2.07)
 // Texto livre (chaves de recuperação, Wi-Fi, dados bancários…) com categoria, pasta opcional, favorito e anexos.
 // Tudo fica no banco SQLCipher: os anexos vão em base64 dentro do próprio documento da nota, nunca em arquivo solto.
-// A exclusão é segura: o documento é sobrescrito com dados aleatórios antes do DELETE.
+// A exclusão é segura (US-2.11): o documento é sobrescrito com dados aleatórios antes do DELETE.
 
 import { vaultDb } from '../db/Database';
 import { fromB64, uuid } from '../crypto';

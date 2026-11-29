@@ -1,5 +1,5 @@
-// Telas de dados: notas seguras, formulários, validade/idade/uso
-// e últimas 10 senhas. Render com dados reais do cofre em memória e fluxos pela interface.
+// Telas do grupo de dados: notas seguras (US-2.07), formulários (US-2.02), validade/idade/uso (US-2.12, US-2.14)
+// e últimas 10 senhas (US-2.18). Render com dados reais do cofre em memória e fluxos pela interface.
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Switch, Text } from 'react-native';
@@ -107,7 +107,7 @@ const toggle = async (r: ReactTestRenderer.ReactTestRenderer, title: string, val
 };
 
 // =============================================================================
-describe('Telas de notas seguras', () => {
+describe('Telas de notas seguras (US-2.07)', () => {
   beforeEach(() => vaultDb.clearCollection('notes'));
 
   it('BDD Criar nota segura: na aba "Notas Seguras", "Nova Nota", título e texto, salvar', async () => {
@@ -169,7 +169,7 @@ describe('Telas de notas seguras', () => {
 });
 
 // =============================================================================
-describe('Telas de formulários', () => {
+describe('Telas de formulários (US-2.02)', () => {
   beforeEach(() => vaultDb.clearCollection('forms'));
   const realFetch = global.fetch;
   afterEach(() => {
@@ -197,7 +197,7 @@ describe('Telas de formulários', () => {
     expect(texts(list.r)).not.toContain('4111111111111111');
   });
 
-  it('endereço: "Buscar CEP" preenche pelo ViaCEP; principal; lista "Meus Endereços" (tela 10)', async () => {
+  it('endereço (tela 09): "Buscar CEP" preenche pelo ViaCEP; principal; lista "Meus Endereços" (tela 10)', async () => {
     global.fetch = jest.fn(async () => ({ ok: true, text: async () => JSON.stringify({ logradouro: 'Avenida Paulista', bairro: 'Bela Vista', localidade: 'São Paulo', uf: 'SP' }) })) as any;
     const edit = await render(FormEditScreen, { kind: 'address' });
     expect(texts(edit.r)).toContain('Novo Endereço');
@@ -255,7 +255,7 @@ describe('Telas de formulários', () => {
 });
 
 // =============================================================================
-describe('Validade, idade, uso e senhas anteriores nas telas', () => {
+describe('Validade, idade, uso e senhas anteriores nas telas (US-2.12, US-2.14, US-2.18)', () => {
   beforeEach(async () => {
     await vaultDb.clearCollection('credentials');
     await vaultDb.setKv('expiry:alerted', '{}');

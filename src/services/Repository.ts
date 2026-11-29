@@ -43,7 +43,7 @@ export function newCredential(partial: Partial<Credential> = {}): Credential {
   };
 }
 
-/** Completa registros gravados por versões anteriores (0.1) com os campos novos. */
+/** Completa registros gravados por versões anteriores (Sprint 1) com os campos novos. */
 export function normalizeCredential(c: Credential): Credential {
   return {
     ...c,
@@ -119,11 +119,11 @@ async function addVersion(credentialId: string, changeType: ChangeType, summary:
 /** Limites de tamanho dos campos: evitam registros gigantes que travariam o cofre (entrada maliciosa ou colada por engano). */
 export const MAX_FOLDER_DEPTH = 10;
 
-/** Quantidade de senhas anteriores guardadas por credencial. */
+/** Quantidade de senhas anteriores guardadas por credencial (US-2.18). */
 export const MAX_PASSWORD_HISTORY = 10;
 
 /**
- * Histórico de senhas: quando a senha muda, a anterior entra no topo da lista, a senha atual nunca
+ * Histórico de senhas (US-2.18): quando a senha muda, a anterior entra no topo da lista, a senha atual nunca
  * aparece nela, não há repetidas e ficam só as MAX_PASSWORD_HISTORY mais recentes.
  */
 export function pushPasswordHistory(history: PasswordHistoryEntry[], previous: string, current: string, at: string): PasswordHistoryEntry[] {
@@ -142,7 +142,7 @@ export function pushPasswordHistory(history: PasswordHistoryEntry[], previous: s
 }
 
 /**
- * a credencial inativa (vencida) volta a ficar ativa quando o usuário troca a senha ou muda a data de
+ * US-2.14: a credencial inativa (vencida) volta a ficar ativa quando o usuário troca a senha ou muda a data de
  * validade para o futuro (ou a remove). Trocar a senha mantendo uma data que já passou também reativa: nesse caso
  * a validade vencida é retirada (senão a próxima varredura a desativaria de novo) e o usuário define outra, se quiser.
  */
@@ -189,7 +189,7 @@ export const Repo = {
     validateLimits(input);
     const prev = await this.credential(input.id);
     const cred: Credential = reactivateIfRenewed(prev, { ...input, title: input.title.trim(), updatedAt: now() });
-    // a base do histórico é o que está gravado (a tela pode ter uma cópia desatualizada)
+    // US-2.18: a base do histórico é o que está gravado (a tela pode ter uma cópia desatualizada)
     cred.passwordHistory = pushPasswordHistory(prev ? prev.passwordHistory : input.passwordHistory, prev?.password ?? '', cred.password, now());
     if (prev && prev.password !== cred.password) cred.passwordChangedAt = now();
     if (!prev) cred.passwordChangedAt = cred.createdAt;
@@ -206,6 +206,8 @@ export const Repo = {
     await vaultDb.remove('credentials', id);
     const versions = await this.versions(id);
     for (const v of versions) await vaultDb.remove('versions', v.id, { silent: true });
+    // Troca de senha pendente (rotação) guarda a senha nova: sai junto com a credencial
+    await vaultDb.removeKv(`rotation:${id}`).catch(() => {});
     changed();
   },
 
@@ -223,7 +225,7 @@ export const Repo = {
       usageCount: current?.usageCount ?? version.snapshot.usageCount,
       lastUsedAt: current?.lastUsedAt ?? version.snapshot.lastUsedAt,
       lastUsageAt: current?.lastUsageAt ?? version.snapshot.lastUsageAt ?? null,
-      // o histórico de senhas não volta no tempo (a versão restaurada tem uma lista mais antiga)
+      // US-2.18: o histórico de senhas não volta no tempo (a versão restaurada tem uma lista mais antiga)
       passwordHistory: current?.passwordHistory ?? version.snapshot.passwordHistory ?? [],
       // Se a pasta original não existe mais, a credencial volta para a raiz
       folderId: version.snapshot.folderId && (await vaultDb.get<Folder>('folders', version.snapshot.folderId)) ? version.snapshot.folderId : null,
@@ -257,7 +259,7 @@ export const Repo = {
     changed();
   },
 
-  /** Marca/desmarca como inativa (: credencial vencida). Não é alteração de conteúdo: não gera versão. */
+  /** Marca/desmarca como inativa (US-2.14: credencial vencida). Não é alteração de conteúdo: não gera versão. */
   async setInactive(id: string, inactive: boolean): Promise<void> {
     const cred = await this.credential(id);
     if (!cred || cred.inactive === inactive) return;

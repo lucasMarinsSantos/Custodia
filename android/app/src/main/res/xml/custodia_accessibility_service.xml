@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Serviço de preenchimento automático do Custódia. Lê só o conteúdo da janela em foco. -->
+<!-- Serviço de preenchimento automático do Custódia (US-2.01). Lê só o conteúdo da janela em foco. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="UnusedAttribute"

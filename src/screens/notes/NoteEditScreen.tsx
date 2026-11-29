@@ -1,4 +1,4 @@
-// Nova/editar nota segura: título, categoria, texto, pasta, favorito e anexos
+// Nova/editar nota segura (US-2.07): título, categoria, texto, pasta, favorito e anexos
 // (limite por anexo e total, MIME conferido pelo conteúdo, ver NoteService).
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';

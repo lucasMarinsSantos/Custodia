@@ -1,9 +1,9 @@
-// Formulários (, parte de dados): cartões, endereços e identidades
+// Formulários (US-2.02, parte de dados): cartões, endereços e identidades
 //  • Cartão: número validado por Luhn, bandeira detectada pelo BIN (inclui Elo e Hipercard), validade MM/AA e CVV.
 //  • Endereço: CEP com 8 dígitos e consulta opcional ao ViaCEP (HTTPS, com timeout, sem quebrar offline).
 //  • Identidade: CPF com dígito verificador, e-mail e telefone.
 // `fieldsForAutofill` devolve os pares {campo, valor} padronizados (nomes do atributo HTML autocomplete) que o
-// preenchimento automático em outros apps usa. Exclusão segura pelo VaultDatabase.
+// preenchimento automático em outros apps (grupo g5) usa. Exclusão segura (US-2.11) pelo VaultDatabase.
 
 import { vaultDb } from '../db/Database';
 import { uuid } from '../crypto';
@@ -278,7 +278,7 @@ function normalize(item: FormItem): FormItem {
 }
 
 // ---------------------------------------------------------------------------
-// Preenchimento automático
+// Preenchimento automático (contrato com o grupo g5)
 // ---------------------------------------------------------------------------
 export type AutofillField =
   | 'cc-number'

@@ -31,11 +31,11 @@ import java.util.concurrent.TimeUnit
 import javax.crypto.KeyAgreement
 
 /**
- * Servidor HTTP local da ponte com a extensão "Custódia Connect", `CustodiaBrowser`.
+ * Servidor HTTP local da ponte com a extensão "Custódia Connect" (US-2.23), `CustodiaBrowser`.
  *
  * Este módulo é só transporte e ECDH: não conhece as chaves das sessões nem as senhas. Ele confere o básico
- * (rota conhecida, Origin de extensão, tamanhos, conexões simultâneas), repassa o corpo, já cifrado pela
- * extensão, ao JS (`BrowserBridgeService.handleEvent`) e devolve a resposta que o JS mandar em [respond].
+ * (rota conhecida, Origin de extensão, tamanhos, conexões simultâneas), repassa o corpo — já cifrado pela
+ * extensão — ao JS (`BrowserBridgeService.handleEvent`) e devolve a resposta que o JS mandar em [respond].
  * O protocolo está em `src/services/BridgeProtocol.ts` e `browser-extension/protocol.js`.
  *
  * Por padrão escuta só em 127.0.0.1 (USB com `adb forward`); com `lan`, em todas as interfaces (rede Wi-Fi).

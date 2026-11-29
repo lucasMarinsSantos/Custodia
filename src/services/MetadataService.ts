@@ -1,4 +1,4 @@
-// Metadados do cofre: estatísticas para o painel da aba Saúde das Senhas
+// Metadados do cofre (US-2.15): estatísticas para o painel da aba Saúde das Senhas
 // Contas por categoria, distribuição de força, idade das senhas, mais usadas, pastas, notas e formulários.
 // Função pura sobre os dados já carregados: nada sai do aparelho e nenhuma senha aparece no resultado.
 

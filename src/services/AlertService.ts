@@ -1,4 +1,4 @@
-// Alertas de segurança
+// Alertas de segurança (US-2.10)
 // Qualquer serviço registra um alerta aqui. Com o cofre aberto ele vai para o banco cifrado; com o cofre fechado
 // fica numa fila em memória e é gravado no próximo desbloqueio. A tela de alertas e as notificações do sistema
 // escutam o evento ALERT.

@@ -1,6 +1,15 @@
 package com.custodia.modules
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.net.LinkProperties
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.facebook.react.bridge.Arguments
@@ -25,7 +34,7 @@ import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
 
 /**
- * Rede:
+ * Rede (US-2.09 e US-2.10):
  *  • checkTls: conecta por HTTPS ao host informado e devolve se o certificado é válido, o emissor, a validade,
  *    o protocolo negociado, os nomes do certificado e o cabeçalho HSTS. Só aceita nomes de host públicos: IPs,
  *    localhost e endereços que resolvem para redes internas/privadas são recusados (evita SSRF).
@@ -215,4 +224,77 @@ class NetModule(private val ctx: ReactApplicationContext) : ReactContextBaseJava
     }
     promise.resolve(map)
   }
+
+  private fun granted(permission: String) = ContextCompat.checkSelfPermission(ctx, permission) == PackageManager.PERMISSION_GRANTED
+
+  /**
+   * Contexto do aparelho para a auditoria (US-3.16), o bloqueio por local (US-3.11) e o login falho (RF 28):
+   *  • ip: IPv4 local da rede ativa (não é o IP público);
+   *  • ssid/bssid: nome e roteador do Wi-Fi, só com a permissão de localização (exigência do Android 8.1+);
+   *  • lat/lon/accuracy/locationAt: última posição conhecida, só com a permissão de localização.
+   * Nada disso pede permissão: quem pede é a tela que usa, com explicação antes.
+   */
+  @ReactMethod
+  fun contextInfo(promise: Promise) {
+    val map = Arguments.createMap()
+    val fine = granted(Manifest.permission.ACCESS_FINE_LOCATION)
+    val coarse = fine || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
+    map.putBoolean("locationPermission", coarse)
+    // O nome do Wi-Fi só é liberado com a localização precisa (Android 10+)
+    map.putBoolean("locationFine", fine)
+    map.putBoolean("wifiConnected", try {
+      val cm0 = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+      cm0.getNetworkCapabilities(cm0.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+    } catch (_: Exception) { false })
+    try {
+      val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+      val network = cm.activeNetwork
+      val link: LinkProperties? = network?.let { cm.getLinkProperties(it) }
+      link?.linkAddresses?.map { it.address }?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.let { map.putString("ip", it.hostAddress) }
+      val caps = network?.let { cm.getNetworkCapabilities(it) }
+      if (coarse && caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
+        // No Android 12+ o WifiInfo da rede ativa pode vir com o nome oculto; a consulta direta ao WifiManager o devolve
+        // quando há permissão de localização precisa (Android 10+) e a localização do aparelho está ligada.
+        var info: WifiInfo? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) caps.transportInfo as? WifiInfo else null
+        if (readableSsid(info?.ssid) == null) {
+          info = @Suppress("DEPRECATION") (ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.connectionInfo
+        }
+        val ssid = readableSsid(info?.ssid)
+        if (ssid != null) map.putString("ssid", ssid)
+        val bssid = info?.bssid
+        if (!bssid.isNullOrBlank() && bssid != "02:00:00:00:00:00") map.putString("bssid", bssid)
+      }
+    } catch (_: Exception) {}
+    if (coarse) {
+      try {
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        var best: Location? = null
+        for (provider in lm.getProviders(true)) {
+          @Suppress("MissingPermission")
+          val l = lm.getLastKnownLocation(provider) ?: continue
+          // Posição simulada (app de "mock location" nas opções do desenvolvedor) não libera o bloqueio por local
+          if (isMock(l)) continue
+          if (best == null || l.time > best.time) best = l
+        }
+        best?.let {
+          map.putDouble("lat", it.latitude)
+          map.putDouble("lon", it.longitude)
+          map.putDouble("accuracy", it.accuracy.toDouble())
+          map.putDouble("locationAt", it.time.toDouble())
+        }
+        map.putBoolean("locationEnabled", if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) lm.isLocationEnabled else true)
+      } catch (_: SecurityException) {}
+    }
+    promise.resolve(map)
+  }
+
+  private fun readableSsid(raw: String?): String? {
+    val ssid = raw?.trim('"')
+    if (ssid.isNullOrBlank() || ssid == WifiManager.UNKNOWN_SSID || ssid == "<unknown ssid>") return null
+    return ssid
+  }
+
+  @Suppress("DEPRECATION")
+  private fun isMock(l: Location): Boolean =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) l.isMock else l.isFromMockProvider
 }

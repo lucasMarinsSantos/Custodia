@@ -18,7 +18,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 
 /**
- * Notificações de segurança: canal "Alertas de segurança" com visibilidade privada na tela de bloqueio
+ * Notificações de segurança (US-2.10): canal "Alertas de segurança" com visibilidade privada na tela de bloqueio
  * (o conteúdo só aparece com o aparelho desbloqueado; bloqueado, aparece "Custódia: alerta de segurança").
  * O JS nunca manda segredos (senhas, usuários ou nomes de serviço) no título ou no texto.
  * No Android 13+ exige a permissão POST_NOTIFICATIONS, pedida pelo JS (PermissionsAndroid).
@@ -85,6 +85,32 @@ class NotificationModule(private val ctx: ReactApplicationContext) : ReactContex
       promise.resolve(null)
     } catch (e: Exception) {
       promise.reject("E_NOTIFY", e.message ?: "Falha ao mostrar a notificação", e)
+    }
+  }
+
+  /**
+   * Agenda (ou troca) um lembrete com o app fechado (M-03) para `atMs`. `kind`: "backup" ou "breach".
+   * Um por tipo: agendar de novo substitui o anterior; atMs <= 0 cancela.
+   */
+  @ReactMethod
+  fun scheduleReminder(kind: String, atMs: Double, promise: Promise) {
+    if (kind != "backup" && kind != "breach") return promise.reject("E_ARGS", "Lembrete desconhecido")
+    try {
+      val wm = androidx.work.WorkManager.getInstance(ctx)
+      val name = "custodia_reminder_$kind"
+      if (atMs <= 0) {
+        wm.cancelUniqueWork(name)
+        return promise.resolve(false)
+      }
+      val delay = maxOf(0L, atMs.toLong() - System.currentTimeMillis())
+      val req = androidx.work.OneTimeWorkRequest.Builder(ReminderWorker::class.java)
+          .setInitialDelay(delay, java.util.concurrent.TimeUnit.MILLISECONDS)
+          .setInputData(androidx.work.Data.Builder().putString(ReminderWorker.KEY_KIND, kind).build())
+          .build()
+      wm.enqueueUniqueWork(name, androidx.work.ExistingWorkPolicy.REPLACE, req)
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.reject("E_REMINDER", e.message, e)
     }
   }
 }

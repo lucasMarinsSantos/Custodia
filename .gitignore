@@ -1,7 +1,9 @@
-# Dependências
+# No repositório fica só o que precisa para compilar, testar e rodar o app.
+
+# Dependências (recriadas com `npm ci`)
 node_modules/
 
-# Builds
+# Builds do Android e do Gradle
 build/
 android/app/build/
 android/build/
@@ -9,6 +11,14 @@ android/build/
 .kotlin/
 .cxx/
 *.hprof
+
+# Configuração local da máquina (caminho do SDK, preferências da IDE)
+local.properties
+.idea/
+*.iml
+.vscode/
+
+# APK e pacotes gerados (veja o README para gerar)
 dist/
 *.apk
 *.aab
@@ -16,30 +26,61 @@ dist/
 *.jsbundle
 build-check/
 
-# Configuração local
-local.properties
-.idea/
-*.iml
-.vscode/
-
-# Chaves e ambiente
+# Chaves de assinatura (a debug.keystore padrão do React Native pode subir)
 *.keystore
 !debug.keystore
 *.jks
 .env
 .env.*
 
-# Testes e logs
+# Testes e ferramentas
 coverage/
 .eslintcache
 .metro-health-check*
 *.log
 npm-debug.log*
 yarn-error.log*
-logs/
 
-# Arquivos locais
+# Saídas locais dos scripts (logs, gravações e capturas)
+logs/
 demo/
-demo-celular/
-docs/
+demo-celular*/
+
+# Roteiro de teste de ponta a ponta e gravação de vídeo (uso local)
+scripts/demo/
+scripts/windows/gravar-demo.bat
+scripts/windows/testar-build-do-studio.bat
+scripts/linux/gravar-demo.sh
+scripts/linux/testar-build-do-studio.sh
+scripts/windows/extras-celular.bat
+scripts/windows/popular-celular.bat
+scripts/windows/popular-faltantes.bat
+scripts/windows/refazer-falhas-celular.bat
+scripts/windows/testar-no-celular.bat
+scripts/windows/testar-sprint2-celular.bat
+
+# Documentos de estudo e da entrega (ficam só na máquina)
+docs/*
+!docs/SPRINT-02.md
+!docs/SPRINT-03.md
+!docs/PROGRESSO-S3.md
+!docs/SPRINT-01.md
 *.mp4
+
+# iOS / Ruby (o projeto é só Android)
+ios/
+Gemfile
+Gemfile.lock
+.bundle/
+vendor/
+**/Pods/
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Material de apresentação (fica só no zip)
+scripts/linux/apresentar.sh
+scripts/linux/iniciar-servidor.sh
+scripts/linux/instalar-scrcpy.sh

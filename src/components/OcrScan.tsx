@@ -1,4 +1,4 @@
-// Botões "Escanear texto com a câmera" e "Ler captura de tela" do cadastro de credencial
+// Botões "Escanear texto com a câmera" e "Ler captura de tela" do cadastro de credencial (US-2.04)
 // O texto reconhecido vira sugestão: os campos são preenchidos na tela e o usuário revisa antes de salvar.
 // Nada é gravado aqui, e o texto bruto do OCR não fica guardado no estado da tela.
 import React, { useCallback, useEffect, useRef, useState } from 'react';

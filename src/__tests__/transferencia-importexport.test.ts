@@ -1,4 +1,4 @@
-// (importação/exportação) e (inventário sem senhas) com o banco em memória
+// US-2.03 (importação/exportação) e US-2.21 (inventário sem senhas) com o banco em memória
 import fs from 'fs';
 import path from 'path';
 import { Vault } from '../services/VaultService';
@@ -30,7 +30,7 @@ beforeAll(async () => {
 });
 
 describe('BDD: Importação/exportação', () => {
-  it('Cenário: Importação de CSV válida, todas as credenciais do arquivo são adicionadas ao cofre', async () => {
+  it('Cenário: Importação de CSV válida — todas as credenciais do arquivo são adicionadas ao cofre', async () => {
     const before = (await Repo.credentials()).length;
     const csv = 'título,usuário,senha,URL\nGmail,lucas@gmail.com,G#mail2026!,https://mail.google.com\nNubank,lucas,Nu#2026!,nubank.com.br\n';
     const { preview, result } = await importText(csv);
@@ -44,7 +44,7 @@ describe('BDD: Importação/exportação', () => {
     expect((await Repo.versions(gmail.id))[0].changeType).toBe('import');
   });
 
-  it('Cenário: Erro de formatação no CSV, aborta sem gravar nada', async () => {
+  it('Cenário: Erro de formatação no CSV — aborta sem gravar nada', async () => {
     const before = (await Repo.credentials()).length;
     expect(() => ImportService.read(fixture('erro-delimitador.csv'))).toThrow(/^Erro de formatação/);
     expect((await Repo.credentials()).length).toBe(before);
@@ -250,7 +250,7 @@ describe('Exportação', () => {
   });
 });
 
-describe(' Inventário sem senhas', () => {
+describe('US-2.21 Inventário sem senhas', () => {
   it('CSV só com metadados: sem senha, notas, histórico ou campos ocultos', async () => {
     const c = await Repo.saveCredential(
       newCredential({

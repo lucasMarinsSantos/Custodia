@@ -38,6 +38,7 @@ export default function WelcomeScreen({ navigation }: any) {
         </View>
         <View>
           <Button title="Criar meu cofre" icon="arrow-right" onPress={() => navigation.navigate('Setup')} />
+          <Button title="Restaurar de um backup" icon="download" variant="outline" onPress={() => navigation.navigate('RestoreBackup')} />
           <Text style={[Type.caption, styles.footer]}>Modelo zero-knowledge • Android Keystore • v0.1</Text>
         </View>
       </View>

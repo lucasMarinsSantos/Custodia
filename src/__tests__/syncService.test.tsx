@@ -1,4 +1,4 @@
-// serviço de sincronização (conta, pareamento, aparelhos, offline, revogação), cliente HTTP e tela.
+// US-2.06: serviço de sincronização (conta, pareamento, aparelhos, offline, revogação), cliente HTTP e tela.
 // O servidor é um fake em memória que segue o contrato do backend (backend/README.md), atendido via `fetch`.
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
@@ -390,12 +390,13 @@ describe('Sincronização: conta, pareamento e aparelhos', () => {
     await SyncService.syncNow();
   });
 
-  it('no desbloqueio, a sincronização só grava depois da verificação de integridade (sem falso alerta de adulteração)', async () => {
+  it('regressão: no desbloqueio, a sincronização só grava depois da verificação de integridade (sem falso alerta de adulteração)', async () => {
     await Vault.lock();
     const before = backend.requests.length;
     const p = (await Vault.getProfile())!;
     await Vault.completeUnlock(p.id, await Vault.verifyPassword(p.id, MASTER), 'password');
     await new Promise(r => setTimeout(r, 300));
+    // Antes da verificação: nada foi pedido ao servidor (o banco não muda no meio da conferência)
     expect(backend.requests.length).toBe(before);
     bus.emit(Events.INTEGRITY_CHECKED);
     await new Promise(r => setTimeout(r, 300));

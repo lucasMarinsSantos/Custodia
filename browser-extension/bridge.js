@@ -1,4 +1,4 @@
-// Custódia Connect: cliente do canal com o app (usado pelo service worker e pela página de opções)
+// Custódia Connect — cliente do canal com o app (usado pelo service worker e pela página de opções)
 // Guarda o endereço do celular em storage.local e a sessão (sid + chave AES não exportável) no IndexedDB.
 // Nenhuma senha é guardada: cada senha é pedida ao app na hora e precisa de "Permitir" no celular.
 const CustodiaBridge = (() => {

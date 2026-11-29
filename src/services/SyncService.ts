@@ -1,4 +1,4 @@
-// Sincronização entre aparelhos
+// Sincronização entre aparelhos (US-2.06)
 //
 // Visão geral (detalhes em sync/crdt.ts, sync/engine.ts, sync/http.ts e crypto/sync.ts):
 //  • CRDT: LWW-Map por documento com granularidade por campo e relógio lógico híbrido (HLC). Editar a senha num
@@ -94,6 +94,42 @@ class SyncServiceImpl {
       this.onUnlocked().catch(e => this.fail(e));
     });
     bus.on(Events.LOCKED, () => this.stop());
+    Vault.onBeforeProfileDelete(id => this.releaseServerData(id));
+  }
+
+  /**
+   * Antes de excluir um perfil: se este aparelho é o único da conta de sincronização, apaga a conta no servidor
+   * (com ela vão, em cascata, a chave pública, os links enviados e os pacotes de emergência). Se há outros
+   * aparelhos, o cofre continua existindo neles: só este aparelho é revogado. Usa as credenciais guardadas do
+   * perfil, então funciona com o perfil fechado. Lança se o servidor não responder (a exclusão decide o que fazer).
+   */
+  async releaseServerData(profileId: string): Promise<'deleted' | 'revoked' | 'none'> {
+    const raw = await Security.secureGet(prefKey(profileId, 'syncAccount'));
+    const key = await this.loadKey(profileId);
+    if (!raw || !key) {
+      if (key) wipe(key);
+      return 'none';
+    }
+    let acc: SyncAccount;
+    try {
+      acc = JSON.parse(raw);
+    } catch {
+      wipe(key);
+      return 'none';
+    }
+    const client = this.makeClient(acc.serverUrl, key, acc.deviceId, acc.deviceName);
+    wipe(key);
+    const others = (await client.devices()).filter(d => d.id !== acc.deviceId);
+    if (others.length) {
+      await client.revokeDevice(acc.deviceId).catch(async e => {
+        // A API não deixa revogar o próprio aparelho por esta rota em todas as versões: cai para o logout simples.
+        if ((e as SyncHttpError)?.status !== 400) throw e;
+      });
+      return 'revoked';
+    }
+    await client.deleteAccount();
+    if (this.account?.accountId === acc.accountId) this.stop();
+    return 'deleted';
   }
 
   // ---------------------------------------------------------------------------
@@ -239,8 +275,8 @@ class SyncServiceImpl {
     if (!acc) return;
     const key = await this.loadKey(profileId);
     if (!key) return;
-    // A sincronização grava no banco: espera a verificação de integridade do desbloqueio terminar,
-    // senão o conteúdo muda no meio dela e o app acusa uma adulteração que não houve
+    // A sincronização grava no banco (pull, metadados do motor): esperar a verificação de integridade do
+    // desbloqueio, senão o digest do conteúdo muda no meio dela e o app acusa uma adulteração que não houve
     await afterIntegrityCheck();
     // Bloqueou (ou trocou de perfil) enquanto a chave era lida: a chave não pode ficar viva num cofre fechado
     if (!Vault.isUnlocked || Vault.currentProfile?.id !== profileId) {
@@ -343,6 +379,15 @@ class SyncServiceImpl {
       await this.disconnect({ revoke: false }).catch(() => undefined);
       this.lastError = e.message;
     }
+  }
+
+  /**
+   * Cliente autenticado e conta do perfil aberto, para as funções que usam o mesmo servidor (compartilhamento,
+   * emergência, gerador). Lança se a sincronização não estiver conectada.
+   */
+  api(): { client: SyncHttpClient; account: SyncAccount } {
+    if (!this.client || !this.account) throw new Error(MSG_NOT_CONNECTED);
+    return { client: this.client, account: this.account };
   }
 
   async listDevices(): Promise<RemoteDevice[]> {

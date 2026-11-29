@@ -18,4 +18,9 @@
     </issue>
     <!-- O ExifInterface da plataforma é confiável a partir da API 25 e o app exige a 26: dispensa a androidx. -->
     <issue id="ExifInterface" severity="ignore" />
+    <!-- O bcpkix (Bouncy Castle) vem com o pdfbox-android (US-3.07). O TrustManager vazio é de um utilitário da
+         biblioteca que o app não usa: o Custódia não faz TLS pelo Bouncy Castle, só a cifra por senha do PDF. -->
+    <issue id="TrustAllX509TrustManager">
+        <ignore path="**/bcpkix-jdk15to18-*.jar" />
+    </issue>
 </lint>

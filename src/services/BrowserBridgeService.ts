@@ -1,4 +1,4 @@
-// Ponte com a extensão de navegador "Custódia Connect"
+// Ponte com a extensão de navegador "Custódia Connect" (US-2.23)
 //
 // Canal: servidor HTTP do módulo nativo (`BrowserBridgeModule.kt`) na porta 17865, aberto só com a ponte ligada
 // nos Ajustes e o cofre aberto. Por padrão escuta apenas em 127.0.0.1 (no computador: `adb forward tcp:17865

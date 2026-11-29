@@ -1,4 +1,4 @@
-// Vazamentos de senhas: Have I Been Pwned "Pwned Passwords" com k-anonimato
+// Vazamentos de senhas (US-2.08): Have I Been Pwned "Pwned Passwords" com k-anonimato
 //
 // Privacidade: o SHA-1 da senha é calculado no aparelho e só os 5 primeiros caracteres do hash (o "prefixo") vão
 // para https://api.pwnedpasswords.com/range/XXXXX. A API devolve centenas de sufixos com esse prefixo e a

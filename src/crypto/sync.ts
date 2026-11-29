@@ -1,4 +1,4 @@
-// Criptografia da sincronização
+// Criptografia da sincronização (US-2.06)
 //
 // Chave de sincronização: 32 bytes aleatórios, gerados no primeiro aparelho. Ela NÃO é a DEK do banco nem
 // deriva da senha mestra: só cifra os documentos enviados ao servidor. Fica nas preferências cifradas pelo

@@ -1,9 +1,9 @@
 // Domínios: associação de credenciais a sites/apps e verificação contra phishing
-//  •: qual credencial serve para um site, subdomínio ou app Android
-//  •: domínio parecido com um conhecido (lookalike, homóglifos, punycode), HTTP sem TLS, IP no lugar do nome
+//  • US-2.01 / US-2.22: qual credencial serve para um site, subdomínio ou app Android
+//  • US-2.09: domínio parecido com um conhecido (lookalike, homóglifos, punycode), HTTP sem TLS, IP no lugar do nome
 // Usado pelo preenchimento automático (antes de preencher) e pela tela de verificação de URL.
 
-import { KNOWN_DOMAINS } from '../data/domains';
+import { BUILTIN_DOMAINS } from '../data/domains';
 import { Credential } from '../types/models';
 import { hostnameOf, registrableDomain } from '../utils';
 
@@ -152,7 +152,7 @@ export function analyzeDomain(url: string, trusted: string[] = []): DomainVerdic
   const domain = registrableDomain(host);
   if (!host) return { host, domain, level: 'danger', reasons: ['Endereço inválido'] };
   const findings: Finding[] = [...transportFindings(url, host), ...disguiseFindings(url, host)];
-  const known = new Set([...Object.keys(KNOWN_DOMAINS), ...trusted.map(t => registrableDomain(t)).filter(Boolean)]);
+  const known = new Set([...BUILTIN_DOMAINS, ...trusted.map(t => registrableDomain(t)).filter(Boolean)]);
   const look = known.has(domain) ? null : lookalikeFinding(host, domain, known) || sameBrandFinding(domain, known);
   if (look) findings.push(look);
   const level = findings.some(f => f.level === 'danger') ? 'danger' : findings.length ? 'warning' : 'ok';
@@ -235,7 +235,7 @@ function lookalikeFinding(host: string, domain: string, known: Set<string>): Fin
 }
 
 /**
- * Verificação feita antes de preencher ( +): o alvo precisa corresponder à credencial
+ * Verificação feita antes de preencher (US-2.01 + US-2.09): o alvo precisa corresponder à credencial
  * e não pode parecer phishing. Devolve os motivos para mostrar ao usuário quando não for seguro.
  */
 export function verifyBeforeFill(cred: Credential, target: FillTarget, trusted: string[] = []): { allowed: boolean; match: MatchKind | null; verdict: DomainVerdict | null } {

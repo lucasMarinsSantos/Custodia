@@ -1,4 +1,4 @@
-// Sincronização entre aparelhos
+// Sincronização entre aparelhos (US-2.06)
 // Servidor, criar conta / parear com código, aparelhos conectados, último sync, "Sincronizar agora" e desconectar.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';

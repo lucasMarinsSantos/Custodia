@@ -1,4 +1,4 @@
-// Regras de segurança da pasta: editor com herança para as subpastas
+// Regras de segurança da pasta (US-2.24): editor com herança para as subpastas
 // O que vem das pastas acima aparece ligado e travado ("Herdada"); a pasta só pode endurecer as regras herdadas.
 // Alterar uma pasta que já tem regras pede a senha mestra (senão bastaria desligar a regra para ver a senha).
 import React, { useEffect, useMemo, useState } from 'react';
@@ -58,14 +58,14 @@ export default function FolderRulesScreen({ navigation, route }: any) {
     }
   };
 
-  const flag = (key: 'requireReauth' | 'blockAutofill' | 'blockExport', icon: string, title: string, subtitle: string, last = false) => (
+  const flag = (key: 'requireReauth' | 'blockAutofill' | 'blockExport' | 'hideFromSearch', icon: string, title: string, subtitle: string, last = false) => (
     <ToggleRow
       icon={icon}
       title={title}
       subtitle={inherited[key] ? INHERITED : subtitle}
-      value={inherited[key] || draft[key]}
+      value={!!(inherited[key] || draft[key])}
       onChange={v => set(key, v)}
-      disabled={inherited[key]}
+      disabled={!!inherited[key]}
       last={last}
     />
   );
@@ -79,7 +79,8 @@ export default function FolderRulesScreen({ navigation, route }: any) {
         <ListCard>
           {flag('requireReauth', 'lock', 'Reautenticar para ver/copiar', 'Pede a senha mestra ou a biometria antes de mostrar ou copiar a senha')}
           {flag('blockAutofill', 'edit-3', 'Bloquear preenchimento automático', 'As senhas desta pasta não são preenchidas em outros apps')}
-          {flag('blockExport', 'upload', 'Bloquear exportação', 'As credenciais desta pasta ficam fora da exportação', true)}
+          {flag('blockExport', 'upload', 'Bloquear exportação', 'As credenciais desta pasta ficam fora da exportação')}
+          {flag('hideFromSearch', 'eye-off', 'Ocultar da busca geral', 'Só aparece na busca filtrando por esta pasta', true)}
         </ListCard>
       </Section>
 

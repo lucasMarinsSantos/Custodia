@@ -21,7 +21,7 @@ import java.io.File
 import java.security.SecureRandom
 
 /**
- * Destinos do backup cifrado. O conteúdo chega do JS já cifrado; aqui só se gravam bytes.
+ * Destinos do backup cifrado (US-2.05). O conteúdo chega do JS já cifrado; aqui só se gravam bytes.
  *  • Armazenamento interno do app (filesDir/backups): pasta privada, fora do alcance de outros apps.
  *  • Pasta escolhida pelo usuário (SAF, ACTION_OPEN_DOCUMENT_TREE, com permissão persistente).
  *  • Token do Google Drive pela Authorization API do Google Play Services (AuthorizationClient),

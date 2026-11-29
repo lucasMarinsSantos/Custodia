@@ -1,4 +1,4 @@
-// Telas das integrações: Ajustes › Preenchimento automático, escolha da credencial para outro app,
+// Telas das integrações (g5): Ajustes › Preenchimento automático, escolha da credencial para outro app,
 // Ajustes › Extensão de navegador, confirmação no celular, sites associados e arrastar no detalhe.
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
@@ -151,7 +151,7 @@ describe('Escolha da credencial para outro app', () => {
     hold.mockRestore();
   });
 
-  it('Cenário: nenhuma credencial encontrada, não sugere, mas oferece buscar no cofre', async () => {
+  it('Cenário: nenhuma credencial encontrada — não sugere, mas oferece buscar no cofre', async () => {
     AutofillService.setCurrentRequest(request({ packageName: 'com.app.semsenha' }));
     const { r } = await render(AutofillRequestScreen);
     expect(texts(r)).toContain('Nenhuma credencial salva para este app ou site.');

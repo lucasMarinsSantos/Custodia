@@ -1,4 +1,4 @@
-// Importação de senhas de outros gerenciadores
+// Importação de senhas de outros gerenciadores (US-2.03)
 // Fluxo: ler o arquivo → detectar o formato → (abrir o envelope cifrado, se houver) → prévia com quantas
 // entradas são novas, duplicadas ou com erro → aplicar com a escolha para duplicadas (ignorar / substituir /
 // manter as duas). Nada é gravado antes da confirmação na prévia.
@@ -9,7 +9,7 @@ import { fromB64, fromUtf8, uuid } from '../crypto';
 import { vaultDb } from '../db/Database';
 import { Credential, Folder, FormItem, SecureNote } from '../types/models';
 import { hostnameOf } from '../utils';
-import { bus, Events } from './events';
+import { audit, bus, Events } from './events';
 import { Vault } from './VaultService';
 import { LIMITS, MAX_FOLDER_DEPTH, newCredential, newFolder, Repo } from './Repository';
 import { decryptEnvelope, EncryptedEnvelope, isEncryptedEnvelope } from './transfer/envelope';
@@ -270,6 +270,7 @@ export const ImportService = {
 
   /** Grava a prévia confirmada. Itens com erro nunca são gravados. */
   async apply(preview: ImportPreview, strategy: DuplicateStrategy): Promise<ImportResult> {
+    audit('import', `${preview.items.length} itens`);
     const result: ImportResult = { added: 0, replaced: 0, skipped: 0, failed: preview.counts.error, errors: preview.items.filter(i => i.error).map(i => i.error!) };
     const guard = () => {
       // Cofre bloqueado (ou trocado por outro perfil) no meio da importação: nada mais é gravado

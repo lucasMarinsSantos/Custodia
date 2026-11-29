@@ -41,15 +41,22 @@ import {
   StrengthLabels,
 } from '../../types/models';
 import { formatDate, hostnameOf, normalizeUrl, timeAgo } from '../../utils';
-import { toast } from '../../services/events';
+import { audit, toast } from '../../services/events';
 import { DRAG_MSG, DragService } from '../../services/DragService';
 import { AssociatedSitesView } from '../../components/AssociatedSites';
 import { FolderRulesBanner, useFolderGuard } from '../../components/ReauthPrompt';
 import { PolicyService } from '../../services/PolicyService';
+import { TotpCodeRow } from '../../components/TotpWidgets';
+import { RotationCard } from '../../components/RotationCard';
+import { CopyToProfileSheet } from '../../components/CopyToProfile';
+import { TOTP_FIELD } from '../../services/AuthenticatorService';
+
+/** Campos personalizados mostrados (o TOTP tem a própria linha com o código). */
+const visibleFields = (c: Credential) => c.customFields.filter(f => f.label.trim().toUpperCase() !== TOTP_FIELD);
 
 const LEVELS = ['critical', 'weak', 'medium', 'strong', 'very_strong'];
 
-/** Toque longo: arrasta o usuário/senha para o outro app da tela dividida. */
+/** Toque longo: arrasta o usuário/senha para o outro app da tela dividida (US-2.20). */
 async function dragField(c: Credential, field: 'username' | 'password') {
   try {
     await DragService.start(c, field);
@@ -61,6 +68,10 @@ async function dragField(c: Credential, field: 'username' | 'password') {
 
 export default function CredentialDetailScreen({ navigation, route }: any) {
   const id: string = route.params?.id;
+  React.useEffect(() => {
+    if (id) audit('credential.view', id);
+  }, [id]);
+  const [copyOpen, setCopyOpen] = useState(false);
   const [data, , loading] = useVaultData(
     async () => ({
       cred: await Repo.credential(id),
@@ -75,7 +86,7 @@ export default function CredentialDetailScreen({ navigation, route }: any) {
   const c = data.cred;
 
   const analysis = useMemo(() => (c ? analyzeCached(c.password) : null), [c]);
-  // Regras da pasta: reautenticar para ver/copiar e tempo de limpeza da área de transferência
+  // Regras da pasta (US-2.24): reautenticar para ver/copiar e tempo de limpeza da área de transferência
   const policy = useMemo(() => (c ? PolicyService.forCredential(data.folders, c) : null), [c, data.folders]);
   const guard = useFolderGuard(policy);
   const guarded = guard.guarded;
@@ -102,6 +113,7 @@ export default function CredentialDetailScreen({ navigation, route }: any) {
     try {
       if (sensitive && !(await guard.allow())) return;
       await ClipboardService.copy(value, label, sensitive, sensitive ? guard.clipboardSeconds() : undefined);
+      if (sensitive) audit('credential.copy', `${label} ${c.id}`);
       if (countUse) await Repo.recordUsage(c.id);
     } catch (e: any) {
       toast(e?.message || 'Não foi possível copiar.', 'error');
@@ -177,7 +189,7 @@ export default function CredentialDetailScreen({ navigation, route }: any) {
       />
 
       <WeakBanner strength={analysis.strength} password={c.password} />
-      {/* validade e sugestão de troca */}
+      {/* US-2.12/US-2.14: validade e sugestão de troca */}
       <LifecycleBanners credential={c} folders={data.folders} onChangePassword={() => navigation.navigate('CredentialEdit', { id: c.id })} />
 
       <Card style={styles.fieldsCard}>
@@ -220,7 +232,8 @@ export default function CredentialDetailScreen({ navigation, route }: any) {
         {c.url ? (
           <UrlField url={c.url} onCopy={() => copy(c.url, 'URL', false)} />
         ) : null}
-        {c.customFields.map(f => (
+        <TotpCodeRow credential={c} onCopy={code => copy(code, 'Código', true)} />
+        {visibleFields(c).map(f => (
           <CustomFieldRow
             key={f.id}
             field={f}
@@ -234,6 +247,8 @@ export default function CredentialDetailScreen({ navigation, route }: any) {
         <NotesBlock notes={c.notes} />
       </Card>
 
+      <RotationCard credential={c} allow={guard.allow} />
+      <CopyToProfileSheet credential={c} visible={copyOpen} onClose={() => setCopyOpen(false)} />
       <AssociatedSitesView credential={c} />
       <FolderRulesBanner policy={policy} />
 
@@ -253,6 +268,16 @@ export default function CredentialDetailScreen({ navigation, route }: any) {
             icon="edit-2"
             label="Editar"
             onPress={() => guarded(() => navigation.navigate('CredentialEdit', { id: c.id }))}
+          />
+          <Action
+            icon="users"
+            label="Copiar para outro perfil"
+            onPress={() => guarded(() => setCopyOpen(true))}
+          />
+          <Action
+            icon="share-2"
+            label="Compartilhar via Custódia"
+            onPress={() => guarded(() => navigation.navigate('Share', { id: c.id }))}
           />
           <Action
             icon="image"
@@ -282,12 +307,12 @@ export default function CredentialDetailScreen({ navigation, route }: any) {
             value={formatDate(c.passwordChangedAt)}
           />
           <KeyValue label="Último acesso" value={timeAgo(c.lastUsedAt)} />
-          {/* "Vezes utilizada", "Último uso", idade e validade */}
+          {/* US-2.14 e volta da Sprint 1: "Vezes utilizada", "Último uso", idade e validade */}
           <UsageInfo credential={c} folders={data.folders} />
         </Card>
       </Section>
 
-      {/* últimas 10 senhas */}
+      {/* US-2.18: últimas 10 senhas */}
       <PasswordHistoryCard credential={c} guard={guard} />
 
       <Button
@@ -532,7 +557,7 @@ function Field({
   mono?: boolean;
   hidden?: boolean;
   copyLabel?: string;
-  /** Toque longo: arrastar para outro app em tela dividida. */
+  /** Toque longo: arrastar para outro app em tela dividida (US-2.20). */
   onLongPress?: () => void;
 }) {
   return (

@@ -1,4 +1,4 @@
-// Detecção automática do formato do arquivo importado e conversão para itens do Custódia
+// Detecção automática do formato do arquivo importado e conversão para itens do Custódia (US-2.03)
 // Formatos: Chrome/Edge, Firefox, Bitwarden (CSV e JSON), LastPass, 1Password (CSV), KeePass/KeePassXC (CSV),
 // Custódia (CSV e JSON) e um CSV genérico com as colunas título, usuário, senha e URL.
 // Esta camada só interpreta o texto; validação de limites, duplicadas e gravação ficam no ImportService.

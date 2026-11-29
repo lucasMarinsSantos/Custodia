@@ -1,4 +1,4 @@
-// Reautenticação antes de mostrar/copiar (regra de pasta "reautenticar para ver/copiar")
+// Reautenticação antes de mostrar/copiar (regra de pasta "reautenticar para ver/copiar", US-2.24)
 // Uso: const reauth = useReauth(); ... if (await reauth.ensure()) mostrar(); ... e renderizar {reauth.element}.
 // Uma confirmação vale por REAUTH_GRACE_MS na mesma tela (evita pedir a senha para mostrar e logo depois copiar).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
 });
 
 /**
- * Aplicação das regras da pasta numa tela: reautenticação antes de mostrar/copiar e o tempo de limpeza
+ * Aplicação das regras da pasta numa tela (US-2.24): reautenticação antes de mostrar/copiar e o tempo de limpeza
  * da área de transferência. Renderize `element` na tela.
  */
 export function useFolderGuard(policy: FolderPolicy | null) {

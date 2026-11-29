@@ -1,4 +1,4 @@
-// CRDT da sincronização: LWW-Map por documento, com granularidade por campo, relógio lógico
+// CRDT da sincronização (US-2.06): LWW-Map por documento, com granularidade por campo, relógio lógico
 // híbrido (HLC) e lápides (tombstones).
 //
 // Estado de um documento:
@@ -165,8 +165,8 @@ export function isAlive(state: DocState | null): boolean {
 }
 
 /**
- * Exclusão segura: a lápide só precisa dos carimbos (HLC) para decidir exclusão × edição, não dos valores.
- * Um estado excluído perde os valores dos campos (senha, notas…), senão ficariam para sempre no kv local e no
+ * Exclusão segura (US-2.11): a lápide só precisa dos carimbos (HLC) para decidir exclusão × edição, não dos valores.
+ * Um estado excluído perde os valores dos campos (senha, notas…) — senão ficariam para sempre no kv local e no
  * bloco enviado ao servidor mesmo depois de o documento ser sobrescrito e apagado do banco.
  */
 export function scrubDead(state: DocState): DocState {

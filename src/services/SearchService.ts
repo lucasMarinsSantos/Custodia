@@ -13,6 +13,7 @@
 import { CategoryLabels, Credential, CredentialCategory, Folder, PasswordStrength } from '../types/models';
 import { stripAccents } from '../utils';
 import { strengthOf } from './AnalysisService';
+import { PolicyService } from './PolicyService';
 
 type Node =
   | { t: 'term'; field: string | null; value: string }
@@ -205,7 +206,10 @@ export const SearchService = {
     // Datas do filtro são dias no fuso local; createdAt é ISO em UTC → compara por instante.
     const from = localDayBound(filters.createdFrom, false);
     const to = localDayBound(filters.createdTo, true);
-    return creds.filter(c => matchesFilters(c, filters, from, to) && (ast ? evaluate(ast, c, folders) : true));
+    // M-06: pasta com "ocultar da busca geral" só aparece quando o filtro de pastas a inclui
+    const chosen = new Set(filters.folderIds || []);
+    const hidden = (c: Credential) => !!ast && !chosen.has(c.folderId as string) && !!PolicyService.forCredential(folders, c).hideFromSearch;
+    return creds.filter(c => matchesFilters(c, filters, from, to) && (ast ? evaluate(ast, c, folders) : true) && !hidden(c));
   },
   parseQuery,
 };

@@ -1,7 +1,7 @@
 // Validade das credenciais e idade das senhas
-//  •: data de validade definida pelo usuário; vencida, a credencial fica inativa (fora do preenchimento
+//  • US-2.14: data de validade definida pelo usuário; vencida, a credencial fica inativa (fora do preenchimento
 //    automático) até ser renovada.
-//  •: sugestão de troca quando a senha passa do prazo (90 dias por padrão, o prazo próprio da credencial
+//  • US-2.12: sugestão de troca quando a senha passa do prazo (90 dias por padrão, o prazo próprio da credencial
 //    ou a regra da pasta), com destaque das vencidas e das antigas e alertas sem repetição.
 // A rotina `sweep()` roda no desbloqueio e uma vez por dia enquanto o cofre estiver aberto.
 
@@ -89,7 +89,7 @@ async function loadAlerted(): Promise<Record<string, string>> {
 
 export const ExpiryService = {
   // ---------------------------------------------------------------------------
-  // Validade
+  // Validade (US-2.14)
   // ---------------------------------------------------------------------------
   isExpired(c: Pick<Credential, 'expiresAt'>, now = Date.now()): boolean {
     const t = time(c.expiresAt);
@@ -124,7 +124,7 @@ export const ExpiryService = {
   },
 
   /**
-   * Pode ser usada no preenchimento automático: nem inativa, nem vencida. A data é
+   * Pode ser usada no preenchimento automático (contrato com o grupo g5): nem inativa, nem vencida. A data é
    * conferida também aqui porque a varredura roda no desbloqueio e uma vez por dia (pode vencer no meio do dia).
    */
   isActive(c: Pick<Credential, 'expiresAt' | 'inactive'>, now = Date.now()): boolean {
@@ -145,7 +145,7 @@ export const ExpiryService = {
   },
 
   // ---------------------------------------------------------------------------
-  // Idade da senha
+  // Idade da senha (US-2.12)
   // ---------------------------------------------------------------------------
   passwordAgeDays(c: Pick<Credential, 'passwordChangedAt' | 'createdAt'>, now = Date.now()): number {
     const t = time(c.passwordChangedAt || c.createdAt);

@@ -5,10 +5,10 @@
 import { open, type DB } from '@op-engineering/op-sqlite';
 import { sha256Hex } from '../crypto';
 
-export type Collection = 'credentials' | 'folders' | 'versions' | 'logos' | 'notes' | 'forms' | 'alerts' | 'accessLog';
+export type Collection = 'credentials' | 'folders' | 'versions' | 'logos' | 'notes' | 'forms' | 'alerts' | 'accessLog' | 'audit' | 'sshKeys' | 'prefs';
 
 /** Coleções com dados do usuário (sincronizadas, exportadas e incluídas no backup). */
-export const USER_COLLECTIONS: Collection[] = ['credentials', 'folders', 'notes', 'forms'];
+export const USER_COLLECTIONS: Collection[] = ['credentials', 'folders', 'notes', 'forms', 'sshKeys', 'prefs'];
 
 export interface WriteEvent {
   collection: Collection;
@@ -19,10 +19,10 @@ export interface WriteEvent {
 
 type WriteListener = (e: WriteEvent) => void;
 
-/** Passes de sobrescrita com dados aleatórios antes de apagar um documento. */
+/** Passes de sobrescrita com dados aleatórios antes de apagar um documento (US-2.11). */
 export const SECURE_DELETE_PASSES = 3;
 
-const SCHEMA = [
+export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS docs (
      collection TEXT NOT NULL,
      id TEXT NOT NULL,
@@ -35,7 +35,15 @@ const SCHEMA = [
      key TEXT PRIMARY KEY,
      value TEXT NOT NULL
    )`,
+  // Auditoria imutável (US-3.16): o banco recusa alterar ou apagar uma entrada já gravada
+  `CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON docs WHEN OLD.collection = 'audit'
+     BEGIN SELECT RAISE(ABORT, 'registro de auditoria imutável'); END`,
+  `CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON docs WHEN OLD.collection = 'audit'
+     BEGIN SELECT RAISE(ABORT, 'registro de auditoria imutável'); END`,
 ];
+
+/** Só a exclusão do perfil inteiro (o arquivo some junto) desliga a proteção da auditoria. */
+const DROP_AUDIT_TRIGGERS = ['DROP TRIGGER IF EXISTS audit_no_update', 'DROP TRIGGER IF EXISTS audit_no_delete'];
 
 export class VaultDatabase {
   private db: DB | null = null;
@@ -59,7 +67,7 @@ export class VaultDatabase {
       // Falha aqui se a chave estiver errada (SQLCipher retorna "file is not a database")
       await db.execute('SELECT count(*) AS n FROM sqlite_master');
       await db.execute('PRAGMA journal_mode = DELETE');
-      // o SQLite zera as páginas e células liberadas (DELETE/UPDATE), sem deixar restos no arquivo
+      // US-2.11: o SQLite zera as páginas e células liberadas (DELETE/UPDATE), sem deixar restos no arquivo
       await db.execute('PRAGMA secure_delete = ON');
       await db.execute('PRAGMA foreign_keys = ON');
       for (const stmt of SCHEMA) await db.execute(stmt);
@@ -90,7 +98,7 @@ export class VaultDatabase {
   }
 
   /**
-   * Troca a chave do SQLCipher. `PRAGMA rekey` recifra todas as páginas dentro de uma transação: se o
+   * Troca a chave do SQLCipher (US-2.17). `PRAGMA rekey` recifra todas as páginas dentro de uma transação: se o
    * processo morrer no meio, o journal desfaz a troca e o arquivo continua com a chave antiga.
    * A chave é sempre a DEK em hexadecimal (validada aqui), então não há como injetar SQL pela string.
    */
@@ -100,7 +108,7 @@ export class VaultDatabase {
   }
 
   /**
-   * Exclusão de um perfil: apaga o conteúdo com `secure_delete` (sobrescreve as páginas liberadas), compacta
+   * Exclusão de um perfil (US-2.25): apaga o conteúdo com `secure_delete` (sobrescreve as páginas liberadas), compacta
    * e remove o arquivo. Usa uma conexão própria, independente do cofre aberto no momento.
    */
   static async destroy(profileId: string, keyHex: string): Promise<void> {
@@ -108,6 +116,7 @@ export class VaultDatabase {
     try {
       await db.execute('PRAGMA secure_delete = ON');
       for (const stmt of SCHEMA) await db.execute(stmt);
+      for (const stmt of DROP_AUDIT_TRIGGERS) await db.execute(stmt);
       await db.execute('DELETE FROM docs');
       await db.execute('DELETE FROM kv');
       await db.execute('VACUUM');
@@ -211,7 +220,7 @@ export class VaultDatabase {
   }
 
   /**
-   * Exclusão segura: antes do DELETE, o conteúdo do documento é sobrescrito no próprio banco por
+   * Exclusão segura (US-2.11): antes do DELETE, o conteúdo do documento é sobrescrito no próprio banco por
    * SECURE_DELETE_PASSES passes de dados aleatórios do mesmo tamanho em bytes (cada passe é gravado no arquivo
    * antes do seguinte). Com `secure_delete = ON`, o espaço liberado pelo DELETE também é zerado.
    */

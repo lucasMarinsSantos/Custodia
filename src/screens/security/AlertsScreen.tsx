@@ -1,4 +1,4 @@
-// Central de alertas de segurança: lidos e não lidos, com atalho para o item relacionado
+// Central de alertas de segurança (US-2.10): lidos e não lidos, com atalho para o item relacionado
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Button, Chip, ChipRow, EmptyState, Icon, IconButton, ListCard, Screen, Section, ToggleRow } from '../../components/ui';

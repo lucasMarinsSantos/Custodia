@@ -1,4 +1,4 @@
-// Regras de segurança por pasta
+// Regras de segurança por pasta (US-2.24)
 // A regra de uma pasta vale para as subpastas. Quando pai e filha definem a mesma regra, vale a mais rígida.
 
 import { Credential, DefaultFolderPolicy, Folder, FolderPolicy, PasswordStrength } from '../types/models';
@@ -18,6 +18,7 @@ function strictest(a: FolderPolicy, b: FolderPolicy): FolderPolicy {
     maxAgeDays: minOf(a.maxAgeDays, b.maxAgeDays),
     blockAutofill: a.blockAutofill || b.blockAutofill,
     blockExport: a.blockExport || b.blockExport,
+    hideFromSearch: !!(a.hideFromSearch || b.hideFromSearch),
     clipboardSeconds: minOf(a.clipboardSeconds, b.clipboardSeconds),
   };
 }
@@ -46,6 +47,6 @@ export const PolicyService = {
 
   isEmpty(p: FolderPolicy | undefined): boolean {
     if (!p) return true;
-    return !p.requireReauth && !p.minStrength && p.maxAgeDays == null && !p.blockAutofill && !p.blockExport && p.clipboardSeconds == null;
+    return !p.requireReauth && !p.minStrength && p.maxAgeDays == null && !p.blockAutofill && !p.blockExport && !p.hideFromSearch && p.clipboardSeconds == null;
   },
 };

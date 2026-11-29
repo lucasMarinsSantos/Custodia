@@ -1,15 +1,32 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Rede: logos (favicons) dos serviços cadastrados -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Biometria (BiometricPrompt) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <!-- estado da rede (vazamentos, verificação de site, sincronização) e notificações de segurança -->
+    <!-- Sprint 2: estado da rede (vazamentos, verificação de site, sincronização) e notificações de segurança (US-2.10) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- OCR: a foto é tirada pelo app de câmera do sistema (sem a permissão CAMERA) -->
+    <!-- Sprint 3 (F-07): cada permissão só é pedida na tela que usa, com explicação antes; o app funciona sem elas -->
+    <!-- Bloqueio por local (US-3.11) e local do login falho (RF 28) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Proximidade (US-3.01): NFC e Bluetooth (BLUETOOTH_SCAN sem derivar localização) -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="31" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <!-- Ler QR Code do autenticador (US-3.03) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- OCR (US-2.04): a foto é tirada pelo app de câmera do sistema (sem a permissão CAMERA) -->
     <queries>
+        <!-- Envio pelo Signal (US-3.02): saber se o app está instalado -->
+        <package android:name="org.thoughtcrime.securesms" />
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
@@ -18,6 +35,12 @@
     <uses-feature android:name="android.hardware.fingerprint" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.proximity" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.face" android:required="false" />
 
     <application
       android:name=".MainApplication"
@@ -39,13 +62,70 @@
         android:resizeableActivity="true"
         android:windowSoftInputMode="adjustResize"
         android:exported="true">
+        <!-- Links de recebimento (F-05): custodia://receber/... só abre a tela de recebimento, com o cofre desbloqueado -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="custodia" android:host="receber" />
+        </intent-filter>
+      </activity>
+
+      <!-- Ícone do launcher (US-3.18): um alias por ícone; só um fica ativo (SystemModule.setLauncherIcon) -->
+      <activity-alias
+        android:name=".LauncherTeal"
+        android:targetActivity=".MainActivity"
+        android:icon="@mipmap/ic_launcher_custodia"
+        android:roundIcon="@mipmap/ic_launcher_custodia"
+        android:label="@string/app_name"
+        android:enabled="true"
+        android:exported="true">
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
-      </activity>
+      </activity-alias>
+      <activity-alias
+        android:name=".LauncherNight"
+        android:targetActivity=".MainActivity"
+        android:icon="@mipmap/ic_launcher_custodia_night"
+        android:roundIcon="@mipmap/ic_launcher_custodia_night"
+        android:label="@string/app_name"
+        android:enabled="false"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+      </activity-alias>
+      <activity-alias
+        android:name=".LauncherIndigo"
+        android:targetActivity=".MainActivity"
+        android:icon="@mipmap/ic_launcher_custodia_indigo"
+        android:roundIcon="@mipmap/ic_launcher_custodia_indigo"
+        android:label="@string/app_name"
+        android:enabled="false"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+      </activity-alias>
+      <activity-alias
+        android:name=".LauncherRose"
+        android:targetActivity=".MainActivity"
+        android:icon="@mipmap/ic_launcher_custodia_rose"
+        android:roundIcon="@mipmap/ic_launcher_custodia_rose"
+        android:label="@string/app_name"
+        android:enabled="false"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+      </activity-alias>
 
-      <!-- Preenchimento automático em outros apps -->
+      <!-- Preenchimento automático em outros apps (US-2.01 / US-2.02) -->
       <service
         android:name=".autofill.CustodiaAccessibilityService"
         android:label="@string/integracao_accessibility_label"
@@ -59,7 +139,7 @@
           android:resource="@xml/custodia_accessibility_service" />
       </service>
 
-      <!-- Foto para o OCR: arquivo temporário entregue ao app de câmera -->
+      <!-- Foto para o OCR (US-2.04): arquivo temporário entregue ao app de câmera -->
       <provider
         android:name="androidx.core.content.FileProvider"
         android:authorities="${applicationId}.ocrprovider"

@@ -37,7 +37,14 @@ export interface Config {
   trustProxy: boolean;
   limits: Limits;
   rateLimits: RateLimits;
+  /** Relógio do servidor (os testes trocam para simular a carência de 24 h). */
+  now?: () => number;
+  /** Carência do acesso de emergência (US-3.12), em ms. Padrão: 24 h. */
+  emergencyWaitMs?: number;
 }
+
+export const EMERGENCY_WAIT_MS = 24 * 60 * 60 * 1000;
+export const clock = (config: Config) => (config.now ? config.now() : Date.now());
 
 export const DEFAULT_LIMITS: Limits = {
   maxCiphertextChars: 1024 * 1024,

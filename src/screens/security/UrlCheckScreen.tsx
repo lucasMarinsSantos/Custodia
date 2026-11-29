@@ -1,4 +1,4 @@
-// Verificação de site: anti-phishing (domínio parecido, punycode, IP, "@") e certificado SSL/TLS
+// Verificação de site (US-2.09): anti-phishing (domínio parecido, punycode, IP, "@") e certificado SSL/TLS
 // O endereço é analisado no aparelho; só o nome do host vai para o módulo nativo, que confere o certificado.
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';

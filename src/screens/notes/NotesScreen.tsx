@@ -1,4 +1,4 @@
-// Notas Seguras: lista com busca, categorias e favoritas.
+// Notas Seguras (US-2.07, tela 3.6 dos wireframes): lista com busca, categorias e favoritas.
 // O conteúdo fica no banco cifrado (SQLCipher); a lista mostra só uma prévia de duas linhas.
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';

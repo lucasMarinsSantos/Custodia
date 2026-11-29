@@ -9,6 +9,7 @@ import { Vault } from '../../services/VaultService';
 import { IntegrityService } from '../../services/IntegrityService';
 import { Security } from '../../native';
 import { useApp } from '../../context/AppState';
+import { randomTip } from '../../services/NewsService';
 import { AppSettings, Profile } from '../../types/models';
 
 /** Estado do login de um perfil: ajustes, biometria e integridade do arquivo. */
@@ -26,7 +27,13 @@ const STEP_STYLE = { password: undefined, code: { display: 'none' as const } };
 /** Com o 2FA ativo, a senha (ou a biometria) leva à etapa do código. */
 const stepAfter = (r: 'unlocked' | 'second_factor') => (r === 'second_factor' ? 'code' : 'password');
 
-/** Seletor de perfil, só quando há mais de um. */
+/** Modo B do rosto (US-3.17): só aparece quando há sessão recente para reabrir. */
+function FaceSessionButton({ profileId, onPress }: { profileId?: string; onPress: () => void }) {
+  if (!profileId || !Vault.faceSessionAvailable(profileId)) return null;
+  return <Button title="Entrar com o rosto (sessão recente)" icon="aperture" variant="outline" onPress={onPress} />;
+}
+
+/** Seletor de perfil (US-2.25), só quando há mais de um. */
 function ProfilePicker({ profiles, selected, onChoose }: { profiles: Profile[]; selected?: string; onChoose: (p: Profile) => void }) {
   if (profiles.length < 2) return null;
   return (
@@ -38,7 +45,7 @@ function ProfilePicker({ profiles, selected, onChoose }: { profiles: Profile[]; 
   );
 }
 
-/** Segunda etapa: código do app autenticador ou código de reserva, depois da senha mestra. */
+/** Segunda etapa (US-2.16): código do app autenticador ou código de reserva, depois da senha mestra. */
 function SecondFactorStep({ visible, onBack, onLocked }: { visible: boolean; onBack: () => void; onLocked: () => void }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +65,21 @@ function SecondFactorStep({ visible, onBack, onLocked }: { visible: boolean; onB
       setBusy(false);
     }
   };
+  const [keyBusy, setKeyBusy] = useState(false);
+  /** Chave física (US-3.03): encoste a chave no NFC ou conecte no USB e toque nela. */
+  const tryKey = async () => {
+    if (keyBusy) return;
+    setKeyBusy(true);
+    setError(null);
+    try {
+      await Vault.verifySecondFactorWithKey();
+    } catch (e: any) {
+      setError(e?.message || 'A chave física não foi reconhecida.');
+      if (!Vault.pendingSecondFactorProfile) onLocked();
+    } finally {
+      setKeyBusy(false);
+    }
+  };
   if (!visible) return null;
   return (
     <View>
@@ -65,6 +87,7 @@ function SecondFactorStep({ visible, onBack, onLocked }: { visible: boolean; onB
       <Input label="Código de verificação" icon="hash" value={code} onChangeText={t => setCode(t.slice(0, 16))} keyboardType="default" autoCapitalize="characters" mono autoFocus onSubmitEditing={verify} placeholder="000000" />
       {error ? <Banner tone="danger" icon="alert-circle" text={error} /> : null}
       <Button title="Verificar e entrar" icon="unlock" onPress={verify} loading={busy} disabled={!code.trim()} />
+      <Button title="Usar chave física (NFC ou USB)" icon="key" variant="outline" onPress={tryKey} loading={keyBusy} />
       <TouchableOpacity hitSlop={10} accessibilityRole="button" onPress={onBack} style={styles.back}>
         <Text style={styles.link}>Voltar para a senha mestra</Text>
       </TouchableOpacity>
@@ -75,6 +98,8 @@ function SecondFactorStep({ visible, onBack, onLocked }: { visible: boolean; onB
 export default function LoginScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
   const { lockReason } = useApp();
+  // Dica de segurança aleatória na tela de bloqueio (US-3.13)
+  const [tip] = useState(randomTip);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [password, setPassword] = useState('');
@@ -125,7 +150,21 @@ export default function LoginScreen({ navigation }: any) {
     [profile, refreshLockout],
   );
 
-  /** Carrega o perfil escolhido (: cada perfil tem biometria, ajustes e bloqueio próprios). */
+  /** Modo B (US-3.17): reabre a sessão recente com o rosto. Com 2FA ativo, ainda pede o código. */
+  const unlockFace = useCallback(async () => {
+    const pid = profile?.id;
+    if (!pid) return;
+    setError(null);
+    try {
+      const dek = await Vault.verifyFaceSession(pid);
+      setStep(stepAfter(await Vault.completeUnlock(pid, dek, 'password')));
+    } catch (e: any) {
+      setError(e.message);
+      await refreshLockout(pid);
+    }
+  }, [profile, refreshLockout]);
+
+  /** Carrega o perfil escolhido (US-2.25: cada perfil tem biometria, ajustes e bloqueio próprios). */
   const loadProfile = useCallback(
     async (p: Profile, autoBio: boolean) => {
       setProfile(p);
@@ -201,6 +240,9 @@ export default function LoginScreen({ navigation }: any) {
         </View>
         <Text style={Type.h1}>Custódia</Text>
         <Text style={[Type.small, styles.mt4]}>Gerenciador de senhas seguro</Text>
+        <Text style={[Type.caption, styles.tip]} accessibilityLabel={`Dica de segurança: ${tip}`}>
+          Dica: {tip}
+        </Text>
       </View>
 
       {lockReason ? <Banner tone="info" icon="lock" text={`Cofre bloqueado: ${lockReason}.`} /> : null}
@@ -224,6 +266,8 @@ export default function LoginScreen({ navigation }: any) {
       <Text style={[Type.small, styles.subtitle]}>
         {canBio ? 'Toque no sensor ou digite sua senha mestra' : bioLocked ? 'Biometria desativada temporariamente, use a senha mestra' : 'Digite sua senha mestra'}
       </Text>
+
+      <FaceSessionButton profileId={profile?.id} onPress={unlockFace} />
 
       <ProfilePicker profiles={profiles} selected={profile?.id} onChoose={chooseProfile} />
 
@@ -264,6 +308,7 @@ export default function LoginScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
+  tip: { textAlign: 'center', marginTop: 8, paddingHorizontal: 16 },
   root: { flex: 1, backgroundColor: Colors.background },
   content: { paddingHorizontal: 22 },
   brandBox: { alignItems: 'center', marginBottom: 20 },

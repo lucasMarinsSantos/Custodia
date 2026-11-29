@@ -1,4 +1,4 @@
-// Ajustes › Extensão de navegador: liga/desliga a ponte local (só no aparelho ou também na rede Wi-Fi),
+// Ajustes › Extensão de navegador (US-2.23): liga/desliga a ponte local (só no aparelho ou também na rede Wi-Fi),
 // abre a janela de pareamento (o código de 6 dígitos aparece na extensão e é conferido aqui), lista as sessões
 // ativas (com validade) e permite revogar.
 import React, { useEffect, useState } from 'react';

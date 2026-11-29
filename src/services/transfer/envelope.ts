@@ -1,4 +1,4 @@
-// Envelope cifrado por senha para arquivos exportados ( exportação cifrada, inventário com senha)
+// Envelope cifrado por senha para arquivos exportados (US-2.03 exportação cifrada, US-2.21 inventário com senha)
 //
 // Formato (JSON legível só no cabeçalho):
 //   {

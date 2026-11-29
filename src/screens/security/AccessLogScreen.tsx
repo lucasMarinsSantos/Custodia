@@ -1,4 +1,4 @@
-// Histórico de tentativas de login: sucesso ou falha, método, data e hora e aparelho (sem GPS)
+// Histórico de tentativas de login (US-2.10): sucesso ou falha, método, data e hora, aparelho e local aproximado (G-03)
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Chip, ChipRow, EmptyState, Icon, ListCard, Screen } from '../../components/ui';
@@ -7,6 +7,19 @@ import { useVaultData } from '../../context/AppState';
 import { AccessLogService, MethodLabels, RETENTION_DAYS } from '../../services/AccessLogService';
 import { AccessLogEntry } from '../../types/models';
 import { formatDate } from '../../utils';
+import { MSG_NO_LOCATION } from '../../services/AccessLogService';
+import { Net } from '../../native/net';
+
+/** Sem permissão de localização, explica como ter o local aproximado das tentativas (RF 28). */
+function LocationHint() {
+  const [show, setShow] = React.useState(false);
+  React.useEffect(() => {
+    Net.contextInfo()
+      .then(c => setShow(!c.locationPermission))
+      .catch(() => setShow(true));
+  }, []);
+  return show ? <Text style={[Type.caption, styles.intro]}>{MSG_NO_LOCATION}</Text> : null;
+}
 
 function EntryRow({ e }: { e: AccessLogEntry }) {
   const when = formatDate(e.at, true);
@@ -39,6 +52,7 @@ export default function AccessLogScreen({ navigation }: any) {
         Cada desbloqueio do cofre fica registrado por {RETENTION_DAYS} dias: senha mestra, biometria, recuperação ou código 2FA, com a data, a hora e o
         aparelho. Tentativas com o cofre fechado aparecem aqui no próximo acesso.
       </Text>
+      <LocationHint />
       <ChipRow style={styles.chips}>
         <Chip label="Todos" active={!onlyFailures} onPress={() => setOnlyFailures(false)} />
         <Chip label="Só falhas" icon="x-octagon" active={onlyFailures} onPress={() => setOnlyFailures(true)} />

@@ -1,4 +1,4 @@
-// Exportação do cofre e inventário de contas sem senhas
+// Exportação do cofre (US-2.03) e inventário de contas sem senhas (US-2.21)
 //  • CSV legível (compatível com o importador do Chrome/Edge, com pasta, categoria e favorito a mais)
 //  • JSON legível do Custódia (credenciais, pastas, notas e formulários)
 //  • JSON cifrado com senha temporária (AES-256-GCM, chave PBKDF2; transfer/envelope.ts)
@@ -13,7 +13,7 @@ import { System } from '../native';
 import { CategoryLabels, Credential, Folder, FormItem, SecureNote, StrengthLabels } from '../types/models';
 import { daysBetween } from '../utils';
 import { strengthOf } from './AnalysisService';
-import { bus, Events } from './events';
+import { audit, bus, Events } from './events';
 import { PolicyService } from './PolicyService';
 import { Repo } from './Repository';
 import { Vault } from './VaultService';
@@ -105,7 +105,7 @@ function custodiaJson(d: ExportData): string {
 }
 
 // ---------------------------------------------------------------------------
-// Inventário: nunca inclui senha, histórico de senhas, notas nem campos personalizados
+// Inventário (US-2.21): nunca inclui senha, histórico de senhas, notas nem campos personalizados
 // ---------------------------------------------------------------------------
 export interface InventoryEntry {
   title: string;
@@ -186,6 +186,7 @@ export const ExportService = {
 
   /** Monta o arquivo de exportação. `password` é obrigatório no JSON cifrado (temporária ou definida pelo usuário). */
   async build(format: ExportFormat, opts: { password?: string; iterations?: number } = {}): Promise<ExportFile> {
+    audit('export', format);
     requireReauth();
     const data = await collect();
     const count = data.credentials.length + data.notes.length + data.forms.length;
@@ -200,6 +201,7 @@ export const ExportService = {
 
   /** Inventário de contas (sem senhas), com senha opcional. */
   async buildInventory(format: InventoryFormat, opts: { password?: string; iterations?: number } = {}): Promise<ExportFile> {
+    audit('export', `inventário ${format}`);
     requireReauth();
     const data = await collect();
     const list = inventoryEntries(data.credentials, data.folders);
@@ -220,6 +222,11 @@ export const ExportService = {
     if (typeof inner?.content !== 'string' || typeof inner?.name !== 'string') throw new Error('Inventário cifrado inválido');
     const name = inner.name.replace(/[^\w.-]/g, '_').slice(0, 80);
     return { name, mime: inner.mime === 'text/csv' ? 'text/csv' : 'application/json', content: inner.content };
+  },
+
+  /** Salva um arquivo binário já em base64 (PDF) pelo seletor do sistema. */
+  async saveBinary(file: { name: string; mime: string; base64: string }): Promise<boolean> {
+    return System.saveFile(file.name, file.mime, file.base64);
   },
 
   /** Salva pelo seletor do sistema (SAF). Devolve false se o usuário cancelar. */

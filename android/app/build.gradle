@@ -81,12 +81,12 @@ android {
 
     namespace "com.custodia"
     defaultConfig {
-        // ID próprio desta versão
-        applicationId "com.custodia.sprint2"
+        // ID separado da Sprint 1 e da pasta mobile, para as versões poderem ficar instaladas juntas
+        applicationId "com.custodia.sprint3"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "0.2.0"
+        versionCode 3
+        versionName "0.3.0"
     }
     signingConfigs {
         debug {
@@ -132,8 +132,11 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.core:core:1.13.1")
     implementation("androidx.biometric:biometric:1.1.0")                   // BiometricPrompt + Keystore
-    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0") // OCR local (Tesseract)
-    implementation("com.google.android.gms:play-services-auth:21.2.0")     // Google Drive (escopo drive.file)
+    implementation("com.google.zxing:core:3.5.3")                          // Leitura de QR Code (autenticador TOTP), US-3.03
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")                // PDF protegido por senha (AES-256), US-3.07
+    implementation("androidx.work:work-runtime:2.10.1")                    // Lembretes com o app fechado (M-03)
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0") // OCR local (Tesseract), US-2.04
+    implementation("com.google.android.gms:play-services-auth:21.2.0")     // Google Drive (escopo drive.file), US-2.05
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

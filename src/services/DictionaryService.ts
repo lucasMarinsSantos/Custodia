@@ -1,4 +1,4 @@
-// Teste de dicionário
+// Teste de dicionário (US-2.19)
 // Compara a senha com a lista local das 10 mil senhas mais comuns e com as palavras do dicionário pt-BR, inclusive
 // nas variações que um ataque de dicionário testa primeiro: maiúsculas, leetspeak (s3nh4), números e símbolos no
 // começo ou no fim (senha123 + 2026) e duas palavras coladas (amorbrasil). Tudo offline: a senha não sai do aparelho.

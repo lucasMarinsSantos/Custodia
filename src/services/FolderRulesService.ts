@@ -1,4 +1,4 @@
-// Regras de segurança por pasta: edição, validação e aplicação
+// Regras de segurança por pasta (US-2.24): edição, validação e aplicação
 // A combinação das regras (pasta + pastas acima, vale a mais rígida) fica no PolicyService; aqui ficam:
 //  • a normalização do que vem do editor (limites e tipos, nada de valor fora da faixa no banco);
 //  • a regra herdada (o que a pasta já recebe das pastas acima, mostrado no editor);
@@ -40,6 +40,7 @@ export const FolderRulesService = {
       maxAgeDays: boundedInt(input.maxAgeDays, POLICY_LIMITS.maxAgeDays, 'Prazo máximo da senha'),
       blockAutofill: input.blockAutofill === true,
       blockExport: input.blockExport === true,
+      hideFromSearch: input.hideFromSearch === true,
       clipboardSeconds: boundedInt(input.clipboardSeconds, POLICY_LIMITS.clipboardSeconds, 'Limpeza da área de transferência'),
     };
   },
@@ -92,6 +93,7 @@ export const FolderRulesService = {
     if (policy.maxAgeDays) out.push(`Trocar a cada ${policy.maxAgeDays} dias`);
     if (policy.blockAutofill) out.push('Sem preenchimento automático');
     if (policy.blockExport) out.push('Fora da exportação');
+    if (policy.hideFromSearch) out.push('Fora da busca geral');
     if (policy.clipboardSeconds) out.push(`Área de transferência: ${policy.clipboardSeconds} s`);
     return out;
   },

@@ -100,6 +100,21 @@ describe('Acessibilidade dos componentes base', () => {
     expect(byRole(r, 'keyboardkey').some(k => k.props.accessibilityLabel === 'arroba')).toBe(true);
   });
 
+  it('teclado seguro: as duas páginas ficam montadas e só a ativa aparece para a acessibilidade (Android 17)', () => {
+    const typed: string[] = [];
+    const r = render(<SecureKeyboard seed={2} onKey={k => typed.push(k)} onBackspace={() => {}} onDone={() => {}} />);
+    const hiddenPages = () => r.root.findAll(n => n.props.importantForAccessibility === 'no-hide-descendants');
+    // Símbolos já existem antes da troca: a troca não monta teclas novas
+    expect(byRole(r, 'keyboardkey').some(k => k.props.accessibilityLabel === 'cerquilha')).toBe(true);
+    expect(hiddenPages().length).toBeGreaterThan(0);
+    act(() => byRole(r, 'keyboardkey').find(k => k.props.accessibilityLabel === 'Maiúsculas')!.props.onPress());
+    act(() => byRole(r, 'keyboardkey').find(k => k.props.accessibilityLabel === 'Símbolos')!.props.onPress());
+    act(() => byRole(r, 'keyboardkey').find(k => k.props.accessibilityLabel === 'cerquilha')!.props.onPress());
+    expect(typed).toEqual(['#']);
+    act(() => byRole(r, 'keyboardkey').find(k => k.props.accessibilityLabel === 'Letras')!.props.onPress());
+    expect(byRole(r, 'keyboardkey').some(k => k.props.accessibilityLabel === 'A maiúsculo')).toBe(true);
+  });
+
   it('medidor de força descreve o resultado em texto', () => {
     const r = render(<StrengthMeter password="Tr0ub4dor&3xyz!" />);
     const [meter] = byRole(r, 'progressbar');

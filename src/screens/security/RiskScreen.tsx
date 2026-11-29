@@ -1,4 +1,4 @@
-// Classificação por risco: nota de 0 a 100 por credencial, do maior risco para o menor, com os motivos
+// Classificação por risco (US-2.13): nota de 0 a 100 por credencial, do maior risco para o menor, com os motivos
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Badge, EmptyState, Icon, ListCard, Screen } from '../../components/ui';

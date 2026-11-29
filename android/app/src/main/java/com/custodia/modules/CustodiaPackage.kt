@@ -22,6 +22,10 @@ class CustodiaPackage : BaseReactPackage() {
         AutofillModule.NAME -> AutofillModule(reactContext)
         DragModule.NAME -> DragModule(reactContext)
         BrowserBridgeModule.NAME -> BrowserBridgeModule(reactContext)
+        QrModule.NAME -> QrModule(reactContext)
+        FidoModule.NAME -> FidoModule(reactContext)
+        BluetoothModule.NAME -> BluetoothModule(reactContext)
+        PdfModule.NAME -> PdfModule(reactContext)
         else -> null
       }
 
@@ -38,6 +42,10 @@ class CustodiaPackage : BaseReactPackage() {
             AutofillModule.NAME to AutofillModule::class.java.name,
             DragModule.NAME to DragModule::class.java.name,
             BrowserBridgeModule.NAME to BrowserBridgeModule::class.java.name,
+            QrModule.NAME to QrModule::class.java.name,
+            FidoModule.NAME to FidoModule::class.java.name,
+            BluetoothModule.NAME to BluetoothModule::class.java.name,
+            PdfModule.NAME to PdfModule::class.java.name,
         )
         .associate { (name, className) ->
           name to

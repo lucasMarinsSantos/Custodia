@@ -1,4 +1,4 @@
-// Exclusão segura: sobrescrita com dados aleatórios antes do DELETE + PRAGMA secure_delete.
+// US-2.11 Exclusão segura: sobrescrita com dados aleatórios antes do DELETE + PRAGMA secure_delete.
 // O banco de teste é o better-sqlite3 em memória (jest/opSqliteMock.js); `serialize()` devolve as páginas do arquivo,
 // então dá para conferir byte a byte que nada do conteúdo apagado continua legível.
 import { Vault } from '../services/VaultService';
@@ -41,7 +41,7 @@ beforeAll(async () => {
   profileId = r.profile.id;
 });
 
-describe(' Exclusão segura', () => {
+describe('US-2.11 Exclusão segura', () => {
   it('o banco abre com PRAGMA secure_delete = ON', async () => {
     const res = await (vaultDb as any).db.execute('PRAGMA secure_delete');
     expect(Number(Object.values(res.rows[0])[0])).toBe(1);
@@ -110,7 +110,7 @@ describe(' Exclusão segura', () => {
   });
 });
 
-describe(' Arquivos temporários (FilesModule)', () => {
+describe('US-2.11 Arquivos temporários (FilesModule)', () => {
   const { Files, __mockTempFiles, __resetMockFiles } = require('../native/files');
   afterEach(() => __resetMockFiles());
 

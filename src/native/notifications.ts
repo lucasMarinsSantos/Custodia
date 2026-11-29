@@ -1,4 +1,4 @@
-// Ponte para o módulo nativo CustodiaNotifications (NotificationModule.kt), notificações de segurança
+// Ponte para o módulo nativo CustodiaNotifications (NotificationModule.kt), notificações de segurança (US-2.10)
 // Canal "Alertas de segurança", visibilidade privada na tela de bloqueio e permissão POST_NOTIFICATIONS no
 // Android 13+. O conteúdo nunca traz segredos (ver NotificationService). Sem o módulo nativo, guarda em memória.
 
@@ -13,6 +13,8 @@ export interface SentNotification {
 }
 
 const sent: SentNotification[] = [];
+/** Apenas para testes: lembretes agendados sem o nativo. */
+export const reminders = new Map<string, number>();
 
 /** Apenas para testes: notificações "enviadas" sem o módulo nativo. */
 export function __sentNotifications(): SentNotification[] {
@@ -24,6 +26,13 @@ export const Notifications = {
     if (M.CustodiaNotifications) return M.CustodiaNotifications.notify(id, title, body);
     sent.push({ id, title, body });
     if (sent.length > 50) sent.shift();
+  },
+
+  /** Lembrete com o app fechado (M-03): "backup" ou "breach"; atMs <= 0 cancela. Texto fixo, sem dado do cofre. */
+  async scheduleReminder(kind: 'backup' | 'breach', atMs: number): Promise<boolean> {
+    if (M.CustodiaNotifications?.scheduleReminder) return M.CustodiaNotifications.scheduleReminder(kind, atMs);
+    reminders.set(kind, atMs);
+    return atMs > 0;
   },
 
   /** As notificações do app estão liberadas (permissão e chave geral do sistema)? */

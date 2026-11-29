@@ -1,4 +1,4 @@
-// Domínios e regras por pasta: funções puras, sem banco
+// Domínios (US-2.01, US-2.09, US-2.22) e regras por pasta (US-2.24): funções puras, sem banco
 import { analyzeDomain, credentialsFor, editDistance, matchCredential, normalizeAssociated, verifyBeforeFill } from '../services/DomainService';
 import { PolicyService } from '../services/PolicyService';
 import { newCredential, newFolder } from '../services/Repository';
@@ -66,7 +66,7 @@ describe('Regras por pasta', () => {
     const sub = newFolder('Cartões', banco.id);
     sub.policy = { requireReauth: false, minStrength: 'medium', maxAgeDays: 30, blockAutofill: true, blockExport: false, clipboardSeconds: null };
     const p = PolicyService.effective([banco, sub], sub.id);
-    expect(p).toEqual({ requireReauth: true, minStrength: 'strong', maxAgeDays: 30, blockAutofill: true, blockExport: true, clipboardSeconds: 15 });
+    expect(p).toEqual({ requireReauth: true, minStrength: 'strong', maxAgeDays: 30, blockAutofill: true, blockExport: true, hideFromSearch: false, clipboardSeconds: 15 });
     expect(PolicyService.isEmpty(PolicyService.effective([banco, sub], null))).toBe(true);
     expect(PolicyService.meetsStrength('medium', 'strong')).toBe(false);
   });

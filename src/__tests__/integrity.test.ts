@@ -4,6 +4,7 @@ import { IntegrityService } from '../services/IntegrityService';
 import { Vault } from '../services/VaultService';
 import { Repo, newCredential } from '../services/Repository';
 import { Security } from '../native';
+import { vaultDb } from '../db/Database';
 import { bus, Events } from '../services/events';
 
 jest.setTimeout(60000);
@@ -58,4 +59,43 @@ it('sem registro anterior → "unknown"', async () => {
   await unlock();
   expect(Vault.isUnlocked).toBe(true);
   await Vault.lock();
+});
+
+describe('autocorreção e correção guiada', () => {
+  // Cada chamada troca o texto de volta e adiante: uma segunda adulteração no mesmo teste precisa mesmo mudar o conteúdo
+  let flip = false;
+  const tamper = () => {
+    const [from, to] = flip ? ['Gmai1', 'Gmail'] : ['Gmail', 'Gmai1'];
+    flip = !flip;
+    return (vaultDb as any).req().execute(`UPDATE docs SET data = replace(data, '${from}', '${to}') WHERE collection = 'credentials'`);
+  };
+
+  it('app encerrado antes de gravar o registro → refaz sozinho, sem alerta', async () => {
+    await unlock();
+    IntegrityService.start();
+    await IntegrityService.flush();
+    expect((await IntegrityService.checkAfterUnlock()).ok).toBe(true);
+    // Escrita que o app não chegou a registrar (marcador "sujo" ficou nas preferências protegidas)
+    await Security.secureSet(`p:${profileId}:dirty`, '1');
+    await tamper();
+    const r = await IntegrityService.checkAfterUnlock();
+    expect(r.ok).toBe(true);
+    expect(r.message).toMatch(/refeito automaticamente/);
+    expect((await IntegrityService.checkAfterUnlock()).ok).toBe(true);
+    expect(await Security.secureGet(`p:${profileId}:dirty`)).toBeNull();
+  });
+
+  it('alteração sem marcador → alerta com instrução; reconcile() corrige com um toque', async () => {
+    await IntegrityService.flush();
+    expect((await IntegrityService.checkAfterUnlock()).ok).toBe(true);
+    // Sem o monitor de escritas ativo e sem marcador "sujo": é uma alteração de fora do app
+    IntegrityService.stop();
+    await Security.secureRemove(`p:${profileId}:dirty`);
+    await tamper();
+    const r = await IntegrityService.checkAfterUnlock();
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/toque aqui para aceitar/);
+    expect((await IntegrityService.reconcile()).ok).toBe(true);
+    expect((await IntegrityService.lastResult())?.ok).toBe(true);
+  });
 });

@@ -1,5 +1,5 @@
-// Detalhe da nota segura: texto, anexos (pré-visualização de imagens, salvar no aparelho), favorito,
-// edição e exclusão segura (: a nota e os anexos são sobrescritos antes de apagar).
+// Detalhe da nota segura (US-2.07): texto, anexos (pré-visualização de imagens, salvar no aparelho), favorito,
+// edição e exclusão segura (US-2.11: a nota e os anexos são sobrescritos antes de apagar).
 import React, { useState } from 'react';
 import { Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Badge, Banner, Button, Card, Icon, IconButton, KeyValue, Loading, Screen, Section } from '../../components/ui';

@@ -1,4 +1,4 @@
-// Custódia Connect: página de opções: endereço do celular, pareamento, teste e desconexão.
+// Custódia Connect — página de opções: endereço do celular, pareamento, teste e desconexão.
 const $ = id => document.getElementById(id);
 const say = (t, ok) => {
   $('msg').hidden = !t;
