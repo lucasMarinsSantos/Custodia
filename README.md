@@ -1,8 +1,7 @@
 # Custódia
 
 Gerenciador de senhas para Android feito em React Native. As senhas ficam num banco cifrado no próprio celular
-(SQLCipher) e a chave é protegida pelo Android Keystore. Elas só são decifradas no celular: o servidor de
-sincronização e a extensão de navegador recebem apenas dados cifrados.
+(SQLCipher) e a chave é protegida pelo Android Keystore. O cofre só é decifrado no celular: o servidor de sincronização recebe apenas dados cifrados e a extensão de navegador pede ao celular uma senha por vez, por canal cifrado.
 
 Projeto da disciplina de Dispositivos Móveis. Esta é a versão final, da Sprint 3 (0.3.0, pacote `com.custodia.sprint3`).
 
